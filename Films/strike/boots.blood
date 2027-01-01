@@ -1,0 +1,127 @@
+namespace bloodshot.strike
+
+/// The ankle is the origin. The toe points along local -Z. Loft the last
+/// lengthwise so the arch and toe spring carry through into the outsole.
+priv fn last(k:u64,a:f32,base:bool) -> bloodshot.V3 {
+    let sections = [
+        v(0.073,0.002,-0.014),v(0.071,0.019,0.011),v(0.063,0.031,0.023)
+        v(0.049,0.038,0.024),v(0.026,0.041,0.022),v(0.0,0.041,0.022)
+        v(-0.032,0.042,0.022),v(-0.054,0.044,0.015),v(-0.076,0.046,0.001)
+        v(-0.100,0.048,-0.014),v(-0.120,0.054,-0.024),v(-0.146,0.057,-0.029)
+        v(-0.17,0.052,-0.031),v(-0.19,0.044,-0.035),v(-0.206,0.031,-0.040)
+        v(-0.215,0.016,-0.045),v(-0.219,0.001,-0.049)
+    ]
+    let q=sections[k]
+    let floor= -0.077+0.008*std.f32.exp(-670.0*(q.x+0.067)*(q.x+0.067))+0.021*smooth(-q.x,0.165,0.224)+0.009*smooth(q.x,0.038,0.073)
+    let c=std.f32.cos(a)
+    let d=std.f32.sin(a)
+    let x=q.y*c*(1.0+0.28*d*d)
+    let y=floor+(0.5+0.5*d*(1.0+0.26*c*c))*(q.z-floor)
+    if base { return v(x*1.008,floor+0.0044+0.0067*d,q.x) }
+    v(x*(1.0-0.11*d),y,q.x)
+}
+priv fn upper_surface(base:bool) -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    for k in 0..17 {
+        for j in 0..65 {
+            let a=j.to_f32()*std.f32.TAU/64.0
+            let b=if k==0 {0u64} else {k-1}
+            let e=if k==16 {16u64} else {k+1}
+            let u=last(e,a,base).sub(last(b,a,base))
+            let q=last(k,a+0.02,base).sub(last(k,a-0.02,base))
+            m.vertex(last(k,a,base),u.cross(q).unit(),k.to_f32()/16.0,j.to_f32()/64.0)
+            if k>0 && j>0 {
+                let idx=(k-1)*65+j-1
+                m.triangle(idx,idx+65,idx+1)
+                m.triangle(idx+1,idx+65,idx+66)
+            }
+        }
+    }
+    m
+}
+priv fn boot() -> bloodshot.Mesh3D {
+    let m=upper_surface(false)
+    m.push_mesh(bloodshot.Mesh3D.sphere(1.0,2),at(0.0,-0.004,0.0).scaled(0.043,0.042,0.048))
+    m
+}
+priv fn plate() -> bloodshot.Mesh3D {
+    let m=upper_surface(true)
+    for j in 0..2 {
+        let x=2.0*j.to_f32()-1.0
+        for i in 4..13 {
+            let a=last(i,0.0,true)
+            let b=last(i+1,0.0,true)
+            wire(mut m,v(a.x*x*0.72,a.y-0.009,a.z),v(b.x*x*0.72,b.y-0.009,b.z),0.0027)
+        }
+    }
+    m
+}
+priv fn cleats() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    for k in 0..2 {
+        let x=2.0*k.to_f32()-1.0
+        for i in 0..6 {
+            let a=if i<2 {0.041-0.044*i.to_f32()} else { -0.093-0.031*(i-2).to_f32() }
+            let w=if i<2 {0.024f32} else if i==5 {0.023f32} else {0.035f32}
+            m.push_beveled_box(v(0.011,0.018,0.019),0.003,2,at(x*w,-0.085,a).yaw((0.521-0.16*i.to_f32())*x))
+        }
+    }
+    m
+}
+priv fn lacing() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    for i in 6..11 {
+        for k in 0..2 {
+            let x=k.to_f32()*2.0-1.0
+            let a=last(i,1.5708,false)
+            let b=last(i+1,1.5708,false)
+            let l=v(0.018*x,a.y+0.0005,a.z)
+            let r=v(-0.018*x,b.y+0.0005,b.z)
+            let mid=l.lerp(r,0.5).add(v(0.0,0.004+0.001*k.to_f32(),0.0))
+            wire(mut m,l,mid,0.00225)
+            wire(mut m,mid,r,0.00225)
+            wire(mut m,v(0.023*x,a.y-0.003,a.z),v(0.023*x,b.y-0.003,b.z),0.002)
+        }
+    }
+    m
+}
+priv fn hoop(mut m:bloodshot.Mesh3D,z:f32,radius:f32,w:f32,d:f32) {
+    m.push_mesh(bloodshot.Mesh3D.cylinder(radius,w,48,true),at(0.0,z,0.0).scaled(1.0,1.0,d))
+}
+priv fn swoop() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    hoop(mut m,0.024,0.043,0.029,1.12)
+    for k in 0..2 {
+        let x=k.to_f32()*2.0-1.0
+        for i in 0..3 {
+            let d=0.024*i.to_f32()
+            let a=v(x*(0.041+d*0.12),-0.057,-0.014-d)
+            let b=v(x*(0.047+d*0.10),-0.037,-0.056-d)
+            let c=v(x*(0.047+d*0.19),-0.024,-0.084-d)
+            wire(mut m,a,b,0.0066-0.001*i.to_f32())
+            wire(mut m,b,c,0.0057-0.001*i.to_f32())
+        }
+        for i in 3..6 {
+            let a=last(i,0.0,false)
+            let b=last(i+1,0.0,false)
+            wire(mut m,v(a.x*x+0.001*x,a.y+0.007,a.z),v(b.x*x+0.001*x,b.y+0.007,b.z),0.003)
+        }
+    }
+    m
+}
+priv fn detail() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    for k in 0..2 {
+        let a=if k==0 { -0.49f32 } else { 3.63159f32 }
+        for i in 0..16 {
+            wire(mut m,last(i,a,false),last(i+1,a,false),0.00176)
+        }
+    }
+    for i in 11..15 {
+        for j in 0..16 {
+            let a=std.f32.TAU*j.to_f32()/32.0
+            wire(mut m,last(i,a,false),last(i,a+0.19635,false),0.00081)
+        }
+    }
+    m
+}

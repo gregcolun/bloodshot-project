@@ -1,0 +1,82 @@
+namespace bloodshot.strike
+
+/// Keyed facial performance with a collar-space skinning weight at the base of the neck.
+/// All vertices share the imported rest topology and texture coordinates.
+pub struct Performance {
+    priv role:u64
+    priv brow:bool
+    priv rest:bloodshot.Mesh3D
+    priv effort:bloodshot.Mesh3D
+    priv blink:bloodshot.Mesh3D
+    priv mesh:bloodshot.DynamicMesh3D
+}
+priv fn expression(t:f32,id:u64) -> f32 {
+    if id==1 { return smooth(t,-1.794,-0.813)*(1.0-0.364*smooth(t,-0.51,0.3)) }
+    if id==2 { return smooth(t,3.227,4.611) }
+    let gaze=smooth(t,-0.158,0.293)
+    0.05+0.89*gaze-0.153*smooth(t,0.36,0.54)
+}
+priv fn eye_close(t:f32,id:u64) -> f32 {
+    let a=if id==0 {-0.106f32} else if id==1 {-1.021f32} else {3.23f32}
+    smooth(t,a-0.072,a)*(1.0-smooth(t,a,a+0.082))
+}
+impl bloodshot.PatchSource for Performance {
+    fn sample_vertex(source:Performance,index:u64,t_ns:u64) -> bloodshot.PatchVertex {
+        let t=bloodshot.secs(t_ns)-3.6
+        let id=source.role
+        let u=expression(t,id)
+        let b=if source.brow {0.0f32} else {eye_close(t,id)}
+        let rest=source.rest.positions[index]
+        let p=rest.lerp(source.effort.positions[index],u).lerp(source.blink.positions[index],b)
+        let n=source.rest.normals[index].lerp(source.effort.normals[index],u).lerp(source.blink.normals[index],b).unit()
+        if rest.y< -0.093 {
+            let blend=smooth(-rest.y,0.093,0.143)
+            let skull=upper_body(t,id,2,false)
+            let shirt=trunk(t,id)
+            let ring=v(rest.x,0.705+rest.y,rest.z-0.062)
+            let norm=v(ring.x,0.0,ring.z).unit()
+            let anchor=v(0.067*norm.x,ring.y-0.016,0.062*norm.z-0.003)
+            let d=shirt.point(anchor).sub(skull.origin)
+            let fixed=v(d.dot(skull.x),d.dot(skull.y),d.dot(skull.z))
+            p=p.lerp(fixed,blend)
+        }
+        bloodshot.PatchVertex {point:p,normal:n}
+    }
+}
+priv fn performance(mut g:bloodshot.Geometry3D,faces:[bloodshot.GlbInstance3D],id:u64,brow:bool) -> Performance fails { bloodshot.Error } {
+    let a=id*7
+    let k=if brow {a+5} else {a}
+    let e=if brow {a+2} else {a+1}
+    let b=if brow {a+5} else {a+3}
+    let original=g.mesh(faces[k].part.mesh)?
+    let animated=g.add_dynamic_mesh(move original,true)?
+    Performance {
+        role:id,brow:brow,mesh:animated
+        rest:g.mesh(faces[k].part.mesh)?
+        effort:g.mesh(faces[e].part.mesh)?
+        blink:g.mesh(faces[b].part.mesh)?
+    }
+}
+priv fn perform(r:Match,mut s:bloodshot.Scene3D,id:u64,t:f32,dt:f32,a:bloodshot.Transform3D,b:bloodshot.Transform3D) {
+    let k=id*7
+    let slot=id*2
+    let shutter=bloodshot.DynamicShutterSpec {
+        open_ns:((t+3.600001)*1000000000.0).to_u64(),close_ns:((t+dt+3.600001)*1000000000.0).to_u64()
+        open_transform:a,close_transform:b
+    }
+    let face=r.faces[k].part.material.clone()
+    face.grain=.Pigment
+    face.texture_strength=0.245
+    face.texture_scale=185.0
+    face.clearcoat=0.028
+    s.dynamic_shutter_instance(r.acting[slot].mesh,r.acting[slot],shutter,face)
+    s.dynamic_shutter_instance(r.acting[slot+1].mesh,r.acting[slot+1],shutter,r.faces[k+5].part.material)
+    let eyes=r.faces[k+4].part.material.clone()
+    eyes.clearcoat=0.251
+    eyes.roughness=0.26
+    let track=if id==0 {0.021*smooth(t,-0.061,0.103)-0.013} else {0.0f32}
+    let aim=at(0.0,0.0,0.0).pitch(track)
+    s.moving_instance(r.faces[k+4].part.mesh,a.compose(aim),b.compose(aim),eyes)
+    s.moving_instance(r.faces[k+6].part.mesh,a,b,r.faces[k+6].part.material)
+    if id==0 {s.moving_instance(r.hairtips,a,b,bloodshot.Material3D {albedo:v(0.012,0.007,0.006),roughness:0.897})}
+}

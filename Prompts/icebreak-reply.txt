@@ -1,0 +1,28 @@
+```rust
+priv fn ship_pos(t: f32) -> bloodshot.V3 {
+    let slide = 0.34 * (smooth(t, 0.35, 1.05) - smooth(t, 0.95, 1.55))
+    let swerve = -3.25 * smooth(t, 1.0, 2.9) + 3.25 * smooth(t, 3.3, 4.55)
+    let y = 1.15 + 5.25 * smooth(t, 3.15, 5.6)
+    v(slide + swerve, y, -12.0 * t)
+}
+
+priv fn bank(t: f32) -> f32 {
+    let anticipation = -0.12 * (smooth(t, 0.35, 0.78) - smooth(t, 0.78, 1.08))
+    let left = smooth(t, 1.05, 1.7) - smooth(t, 1.95, 2.8)
+    let counter = -0.34 * (smooth(t, 2.95, 3.3) - smooth(t, 3.65, 4.35))
+    let settle = 0.06 * (smooth(t, 4.35, 4.85) - smooth(t, 4.9, 5.35))
+    anticipation + left + counter + settle
+}
+
+priv fn chase(t: f32) -> bloodshot.Camera3D {
+    let s = ship_pos(t)
+    let dx = -1.5 + 1.15 * smooth(t, 0.75, 2.2) - 0.15 * smooth(t, 4.2, 5.6)
+    let dy = -0.18 + 0.88 * smooth(t, 0.45, 2.4) + 0.15 * smooth(t, 4.2, 5.6)
+    let lag = 3.3 + 2.1 * smooth(t, 0.35, 2.8) + 0.95 * smooth(t, 4.3, 5.6)
+    let eye = s.add(v(dx, dy, lag))
+    let k = smooth(t, 0.6, 2.3)
+    let w = smooth(t, 4.1, 5.6)
+    let target = s.add(v(-0.45 + 1.05 * k + 0.25 * w, 0.05 + 0.40 * k + 0.60 * w, 0.95 - 8.15 * k - 1.6 * w))
+    bloodshot.Camera3D.photograph(eye, target, eye.sub(target).length(), 0.24, 0.37, 0.0)
+}
+```

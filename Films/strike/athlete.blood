@@ -1,0 +1,231 @@
+namespace bloodshot.strike
+
+/// Build the leg from anatomically shaped cross-sections. Shank and thigh align from lower joint to upper.
+priv fn h(r:f32,d:f32) -> bloodshot.Profile3D {bloodshot.profile3d(r,d)}
+priv fn sock() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D.lathe([
+        h(0.0,-0.024),h(0.033,-0.021),h(0.039,0.0),h(0.038,0.033),h(0.036,0.054),h(0.038,0.082),
+        h(0.043,0.106),h(0.048,0.145),h(0.052,0.19),h(0.057,0.224),h(0.063,0.253),h(0.064,0.278),
+        h(0.061,0.307),h(0.057,0.34),h(0.059,0.37),h(0.062,0.386),h(0.061,0.39),h(0.0,0.39)
+    ],56)
+    for a in mut m.positions {
+        let w=std.f32.exp(-124.0*(a.y-0.269)*(a.y-0.269))
+        let crease=1.0+0.026*std.f32.sin(a.y*314.0+59.0*a.x)*std.f32.exp(-268.0*(a.y-0.062)*(a.y-0.062))
+        a=v(a.x*crease,a.y,a.z*1.106*crease+w*0.011)
+    }
+    m
+}
+priv fn hoops() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    hoop(mut m,0.369,0.0615,0.021,1.154)
+    hoop(mut m,0.35,0.0596,0.006,1.178)
+    hoop(mut m,0.032,0.041,0.021,1.16)
+    for j in 0..2 {
+        let x=2.0*j.to_f32()-1.0
+        wire(mut m,v(0.063*x,0.267,0.017),v(0.064*x,0.289,-0.008),0.004)
+        wire(mut m,v(0.064*x,0.289,-0.008),v(0.062*x,0.311,0.02),0.004)
+    }
+    m
+}
+priv fn ribs() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    for j in 0..6 {
+        let a=j.to_f32()
+        let y=0.044+a*0.009
+        m.push_mesh(bloodshot.mesh_torus(0.038+0.0007*a,0.0016,46,7),at(0.0,y,0.0).pitch(0.043*std.f32.sin(3.5*a)).scaled(1.0,1.0,1.126))
+    }
+    hoop(mut m,0.3815,0.0634,0.007,1.14)
+    m
+}
+priv fn thigh() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D.lathe([
+        h(0.0,-0.07),h(0.048,-0.059),h(0.061,-0.036),h(0.068,-0.002),h(0.067,0.039),
+        h(0.065,0.064),h(0.072,0.103),h(0.086,0.163),h(0.094,0.213),h(0.099,0.289),
+        h(0.1,0.364),h(0.076,0.423),h(0.0,0.461)
+    ],56)
+    for a in mut m.positions {
+        let knee=std.f32.exp(-211.0*a.y*a.y)
+        a=v(a.x,a.y,1.16*a.z-0.009*knee)
+    }
+    m
+}
+priv fn shorts() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D.lathe([
+        h(0.0,0.156),h(0.097,0.155),h(0.103,0.162),h(0.105,0.168),h(0.104,0.193),
+        h(0.106,0.23),h(0.107,0.267),h(0.111,0.307),h(0.107,0.352),h(0.104,0.376),
+        h(0.101,0.407),h(0.088,0.45),h(0.063,0.477),h(0.0,0.494)
+    ],64)
+    for a in mut m.positions {
+        let fold=1.0+0.028*std.f32.sin(a.x*113.0+a.z*35.0-a.y*12.0)
+        a=v(a.x*fold,a.y+0.006*std.f32.sin(45.0*a.z),a.z*fold*1.182)
+    }
+    m
+}
+priv fn hem() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    hoop(mut m,0.166,0.1066,0.012,1.19)
+    hoop(mut m,0.181,0.106,0.004,1.20)
+    m
+}
+priv fn knee(a:bloodshot.V3,b:bloodshot.V3,side:f32) -> bloodshot.V3 {
+    let d=b.sub(a)
+    let l=std.f32.min(0.918,std.f32.max(0.125,d.length()))
+    let along=(0.47*0.47-0.45*0.45+l*l)/(2.0*l)
+    let n=d.unit()
+    let pole=v(0.18*side,0.0,-1.0)
+    let forward=pole.sub(n.mul(n.dot(pole))).unit()
+    a.add(n.mul(along)).add(forward.mul(std.f32.sqrt(std.f32.max(0.0,0.47*0.47-along*along))))
+}
+priv fn bone(origin:bloodshot.V3,end:bloodshot.V3,scale:f32) -> bloodshot.Transform3D {
+    let y=end.sub(origin).unit()
+    let x=y.cross(v(0.0,0.0,1.0)).unit()
+    let z=x.cross(y)
+    bloodshot.Transform3D { x:x,y:y.mul(origin.distance(end)/scale),z:z,origin:origin }
+}
+/// Planted defensive shuffle. Each boot travels only while it is lifted.
+priv fn cover(k:f32,right:bool) -> bloodshot.V3 {
+    let d=side(right)
+    let a=if right {1.91f32} else {0.63f32}
+    let b=if right {4.12f32} else {3.13f32}
+    let c=if right {6.75f32} else {5.21f32}
+    let e=if right {9.36f32} else {8.06f32}
+    let s=smooth(k,a,a+0.839)
+    let u=smooth(k,b,b+0.806)
+    let w=smooth(k,c,c+0.982)
+    let r=smooth(k,e,e+0.87)
+    let x=0.88-0.324*d+0.172*s-0.145*u+(if right {-0.158f32} else {0.51f32})*w-0.342*r
+    let y=0.094+0.091*(std.f32.sin(s*std.f32.PI)+std.f32.sin(u*std.f32.PI))+0.151*std.f32.sin(w*std.f32.PI)+0.104*std.f32.sin(r*std.f32.PI)
+    let z=5.353+0.094*d-0.327*s-0.342*u+(0.331*d+0.015)*w-0.144*r
+    v(x,y,z)
+}
+priv fn player(t:f32,id:u64) -> bloodshot.Transform3D {
+    let k=12.0+t/0.30
+    if id==0 {
+        if t<0.0 {return bloodshot.Transform3D.at(run_hip(k))}
+        return bloodshot.Transform3D.at(pelvis(t))
+    }
+    if id==1 {
+        let tackle=smooth(k,5.033,6.97)
+        let recover=smooth(k,7.15,9.822)
+        let reversal=smooth(k,6.51,7.98)
+        let check=smooth(k,0.16,2.43)-smooth(k,2.43,4.82)
+        let turn=smooth(k,8.2,11.739)
+        let y=0.807+0.021*std.f32.cos(k*std.f32.PI*1.937)-0.142*tackle+0.118*recover
+        return at(0.886+0.193*check+0.412*tackle-0.284*reversal-0.219*turn,y,5.366-0.703*smooth(k,0.47,5.01)-0.118*recover).yaw(3.18-0.496*tackle+0.73*reversal+1.773*turn)
+    }
+    let q=smooth(t,3.36,4.68)
+    let s=smooth(t,3.95,4.64)
+    let land=smooth(t,4.59,5.48)
+    let l=ui.clamp01((t-3.52)/1.12)
+    at(-0.151-1.79*q-0.453*land,0.742-0.128*smooth(t,3.34,3.78)+0.857*s-1.153*land,-19.083-0.217*q).yaw(3.14159265).rotated_about(v(0.0,0.0,1.0),1.226*l+0.196*land)
+}
+priv fn leg(t:f32,right:bool,part:u64,id:u64) -> bloodshot.Transform3D {
+    let d=side(right)
+    let root=player(t,id)
+    let k=12.0+t/0.30
+    let angle=if right {-0.342+0.226*smooth(t,1.819,2.097)} else {0.083}
+    let bend=if right {flex(t)} else {0.0f32}
+    let hip=v(0.093*d,0.0,d*(0.065-0.138*smooth(t,1.42,1.984)))
+    let ankle=if right {drive(t)} else {support(t)}
+    if t<0.0 {
+        ankle=step_ankle(k,right)
+        bend=pitch_step(k,right)
+        angle=boot_heading(k,right)
+        let h=gait(k,0)
+        hip=v(0.091*d,0.0,-0.093*d*h.z)
+    }
+    ankle=ankle.sub(root.origin)
+    if id==1 {
+        let a=cover(k,right)
+        let pos=a.sub(root.origin)
+        ankle=v(pos.dot(root.x),pos.y,pos.dot(root.z))
+        bend= -1.91*(a.y-0.094)
+        let twist=0.743*(smooth(k,6.497,7.5)-smooth(k,9.418,10.19))
+        angle= -0.269*d-twist*d+0.496*smooth(k,5.033,6.97)-0.73*smooth(k,6.51,7.98)-1.773*smooth(k,8.2,11.739)
+        hip=v(0.091*d,0.0,0.0)
+    } else if id==2 {
+        let launch=smooth(t,3.35,4.513)
+        ankle=v(0.354*d-0.397*launch,0.094-root.origin.y+(root.origin.y-0.817+0.107*d)*launch,0.094*d+0.219*launch)
+        angle= -0.289*d
+        bend= -0.869*launch
+        hip=v(0.093*d,0.0,0.0)
+    }
+    let hinge=knee(hip,ankle,d)
+    if part==0 {return root.compose(bloodshot.Transform3D.at(ankle).yaw(angle).pitch(bend))}
+    if part==1 {return root.compose(bone(ankle,hinge,0.45))}
+    root.compose(bone(hinge,hip,0.47))
+}
+priv fn trunk(t:f32,id:u64) -> bloodshot.Transform3D {
+    let root=player(t,id)
+    let k=12.0+t/0.30
+    if id==1 {return root.compose(at(0.0,0.0,0.0).pitch(-0.353).rotated_about(v(0.0,0.0,1.0),-0.237*smooth(k,5.1,7.41)))}
+    if id==2 {return root.compose(at(0.0,0.0,0.0).pitch(-0.27+0.23*smooth(t,3.442,4.0)))}
+    if t<0.0 {
+        let take=gait(k,1)
+        let push=smooth(k,4.142,5.907)-smooth(k,5.907,7.38)
+        let collect=smooth(k,7.194,8.629)-smooth(k,8.629,10.881)
+        let steer=crossover(k-0.653)-crossover(k+0.653)
+        let hold=1.0-smooth(k,10.946,12.0)
+        let yaw=(1.19*take.y+0.073+0.609*steer)*hold-0.194*(1.0-hold)
+        let lean=(take.z-0.028+0.292*push-0.277*collect)*hold
+        return root.compose(at(0.0,0.0,0.0).yaw(yaw).pitch(-0.244+take.x*hold-0.069*push).rotated_about(v(0.0,0.0,1.0),lean))
+    }
+    let cut=smooth(k,5.3,6.92)-smooth(k,7.3,9.0)
+    let swing=std.f32.cos(std.f32.PI*k)*(1.0-smooth(t,-0.08,0.145))
+    let yaw= -0.199*swing+0.327*cut-0.46*smooth(t,0.0,1.36)+0.97*smooth(t,1.36,2.1)
+    let lean=0.294*cut-0.228*(smooth(k,8.15,9.44)-smooth(k,9.59,11.39))+0.175*smooth(t,0.33,1.55)
+    root.compose(at(0.0,0.0,0.0).yaw(yaw).pitch(-0.253-0.131*cut+0.102*smooth(t,0.02,1.45)).rotated_about(v(0.0,0.0,1.0),lean))
+}
+priv fn upper_body(t:f32,id:u64,part:u64,right:bool) -> bloodshot.Transform3D {
+    let base=trunk(t,id)
+    let k=12.0+t/0.30
+    let d=side(right)
+    let cut=smooth(k,5.31,6.99)-smooth(k,7.16,9.034)
+    if part==0 {return base}
+    if part==1 {return base.compose(at(0.0,0.58,-0.023).pitch(-0.267).scaled(0.066,0.181,0.068))}
+    if part==2 {
+        let sight=if id==1 {-0.276+0.79*smooth(k,4.8,9.26)} else if id==2 {-0.236*smooth(t,3.13,4.14)} else {0.091*std.f32.sin(k*std.f32.PI)-0.33*cut+0.215*smooth(t,-0.315,0.145)}
+        let tilt=if id==0 {0.005-0.131*(1.0-smooth(t,-0.337,-0.229))+0.285*smooth(t,-0.205,0.173)-0.307*smooth(t,0.379,0.763)} else {0.192}
+        return base.compose(at(0.0,0.709,-0.017).yaw(sight).pitch(tilt))
+    }
+    let shoulder=v(0.184*d,0.448,0.0)
+    let cycle=std.f32.cos(k*std.f32.PI-0.23)*(1.0-smooth(t,-0.012,0.202))
+    let swing=d*(0.94*cycle-0.51*smooth(t,0.0,1.23)+1.13*smooth(t,1.36,2.109))
+    let spread=0.233+0.395*cut+0.212*cut*d+0.84*smooth(t,0.091,1.5)
+    let elbow=v(d*spread,-0.838+0.238*swing,0.16+swing).unit()
+    let wrist=v(-0.156*d,-0.427-0.68*swing,-0.911+0.71*swing).unit()
+    if id==1 {
+        let check=std.f32.sin(k*2.952+d*0.66)
+        let stumble=smooth(k,6.23,7.53)-smooth(k,7.53,9.16)
+        let angle=0.253*check-0.18*stumble
+        elbow=v(d*(0.44+0.56*cut+0.291*stumble),-0.867+0.34*stumble,(0.189+angle)*d).unit()
+        wrist=v((0.067+0.142*stumble)*d,-0.576-0.184*d+0.087*check,-0.605-angle*d).unit()
+    } else if id==0 && t<0.15 {
+        let pass=1.0-smooth(t,-0.103,0.149)
+        let a=gait(k,if right {5u64} else {6u64})
+        let b=gait(k,if right {7u64} else {8u64})
+        let brace=smooth(k,5.13,6.89)-smooth(k,6.89,8.82)
+        let release=smooth(k,7.312,8.42)-smooth(k,8.42,9.72)
+        let displace=v((0.135+0.336*brace+0.226*release)*d,0.103*brace,0.01)
+        let swingarm=v(a.x, a.y, (a.z-0.24)*1.244+0.22).add(displace).unit()
+        let elbowflex=v(b.x+0.094*d+0.193*d*brace,b.y+0.139,b.z-0.073).unit()
+        elbow=elbow.lerp(swingarm,pass).unit()
+        wrist=wrist.lerp(elbowflex,pass).unit()
+    }
+    if id==2 {
+        let reach=smooth(t,3.45,4.433)
+        let apex=smooth(t,4.176,4.512)
+        let u=if right {1.0f32} else {0.0f32}
+        shoulder=v(d*(0.188-0.029*reach),0.445+0.028*reach,-0.011-0.025*reach)
+        let swing_out=std.f32.sin(reach*std.f32.PI)
+        elbow=v(d*0.432,-0.762,-0.242).lerp(v(0.03+0.016*u,0.97,-0.092-0.344*u),reach).add(v(0.82*d*swing_out,0.0,-0.24*swing_out)).unit()
+        wrist=v(d*0.31,-0.607,-0.549).lerp(v(0.134-0.293*u,0.981,-0.069-0.164*u),reach).add(v(0.16*d*swing_out,0.0,-0.36*swing_out)).unit()
+        wrist=wrist.add(v(0.059*apex,-0.013*apex,0.0)).unit()
+    }
+    let e=shoulder.add(elbow.mul(0.303))
+    let w=e.add(wrist.mul(0.268))
+    if part==3 {return base.compose(bone(shoulder,e,0.303))}
+    if part==4 {return base.compose(bone(e,w,0.268))}
+    let arm=base.compose(bone(e,w,0.268))
+    arm.compose(at(0.0,0.261,0.0).pitch(-0.282*d).yaw(0.075*d).rotated_about(v(0.0,0.0,1.0),-1.570796).scaled(1.0,d,1.0))
+}

@@ -1,0 +1,76 @@
+namespace bloodshot.strike
+
+priv fn athlete(r:Match,mut s:bloodshot.Scene3D,t:f32,dt:f32,id:u64) {
+    let fabric=bloodshot.Material3D {albedo:v(0.006,0.034,0.152),grain:.Knit,texture_scale:79.0,texture_strength:0.49,roughness:0.731}
+    let trim=matte(v(0.823,0.903,0.99))
+    let skin=bloodshot.Material3D {albedo:v(0.28,0.117,0.057),roughness:0.47,grain:.Pigment,texture_scale:46.0,texture_strength:0.139}
+    let bright=bloodshot.Material3D {albedo:v(0.71,0.99,0.016),roughness:0.344,clearcoat:0.279,grain:.WeaveTwill,texture_scale:138.0,texture_strength:0.41}
+    let ink=bloodshot.Material3D {albedo:v(0.004,0.009,0.021),roughness:0.295,clearcoat:0.272}
+    let chrome=bloodshot.Material3D {albedo:v(0.829,0.979,0.41),metallic:0.764,roughness:0.29}
+    let jersey=bloodshot.Material3D {albedo:v(0.007,0.062,0.431),grain:.Knit,texture_scale:77.0,texture_strength:0.359,roughness:0.624}
+    if id==1 {
+        jersey=matte(v(0.752,0.024,0.014))
+        fabric=matte(v(0.559,0.016,0.019))
+        skin=matte(v(0.48,0.218,0.124))
+        bright=trim
+    } else if id==2 {
+        jersey=matte(v(0.99,0.176,0.013))
+        fabric=matte(v(0.094,0.031,0.023))
+        bright=ink
+    }
+    for j in 0..2 {
+        let a=leg(t,j==1,0,id)
+        let b=leg(t+dt,j==1,0,id)
+        s.moving_instance(r.upper,a,b,bright)
+        s.moving_instance(r.sole,a,b,ink)
+        s.moving_instance(r.outsole,a,b,ink)
+        s.moving_instance(r.studs,a,b,chrome)
+        s.moving_instance(r.piping,a,b,chrome)
+        s.moving_instance(r.laces,a,b,trim)
+        let c=leg(t,j==1,1,id)
+        let d=leg(t+dt,j==1,1,id)
+        s.moving_instance(r.calf,c,d,fabric)
+        s.moving_instance(r.cuff,c,d,trim)
+        s.moving_instance(r.trim,c,d,fabric)
+        let e=leg(t,j==1,2,id)
+        let f=leg(t+dt,j==1,2,id)
+        s.moving_instance(r.quad,e,f,skin)
+        s.moving_instance(r.kit,e,f,fabric)
+        s.moving_instance(r.braid,e,f,trim)
+    }
+    let p=player(t,id).scaled(0.165,0.106,0.108)
+    let q=player(t+dt,id).scaled(0.165,0.106,0.108)
+    s.moving_instance(r.ball,p,q,fabric)
+    for j in 0..6 {
+        let layers=if j>=3 {2u64} else {1u64}
+        for z in 0..layers {
+            let a=upper_body(t,id,j,z==1)
+            let b=upper_body(t+dt,id,j,z==1)
+            if id==2 && j==3 {
+                dressed_arm(r,mut s,t,dt,z==1,jersey)
+                continue
+            }
+            if id==2 && j==4 {continue}
+            if j==0 {
+                s.moving_instance(r.jersey,a,b,jersey)
+                s.moving_instance(r.lines,a,b,trim)
+                if id==0 { s.moving_instance(r.ten,a,b,trim) }
+            } else if j==1 {
+                continue
+            } else if j==2 {
+                perform(r,mut s,id,t,dt,a,b)
+            } else if j==3 {
+                s.moving_instance(r.top,a,b,jersey)
+                s.moving_instance(r.bicep,a,b,if id==2 {jersey} else {skin})
+                s.moving_instance(r.band,a,b,if id==0 && z==0 {bright} else {trim})
+            } else if j==4 {
+                s.moving_instance(r.forearm,a,b,if id==2 {jersey} else {skin})
+                if id!=2 { s.moving_instance(r.fingers,a,b,skin) }
+            } else if id==2 {
+                s.moving_instance(r.glove,a,b,bloodshot.Material3D {albedo:v(0.591,0.657,0.69),grain:.WeaveTwill,texture_scale:126.0,texture_strength:0.37,roughness:0.536})
+                s.moving_instance(r.rubber,a,b,ink)
+                s.moving_instance(r.wrist,a,b,jersey)
+            }
+        }
+    }
+}

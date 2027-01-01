@@ -1,0 +1,114 @@
+/// Machined components for a miniature planetarium. Millimetres × 10 per unit.
+namespace bloodshot.orrery
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn at(x: f32, y: f32, z: f32) -> bloodshot.Transform3D { bloodshot.Transform3D.at(v(x,y,z)) }
+priv fn lathe(r: f32, h: f32) -> bloodshot.Profile3D { bloodshot.profile3d(r,h) }
+priv fn polar(a: f32, r: f32, y: f32) -> bloodshot.Transform3D {
+    at(std.f32.sin(a)*r,y,-std.f32.cos(a)*r).yaw(-a)
+}
+priv fn crown() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D.lathe_profile([
+        lathe(0.0,-0.126),lathe(0.079,-0.126),lathe(0.079,-0.065)
+        lathe(0.128,-0.065),lathe(0.137,-0.05),lathe(0.137,0.05)
+        lathe(0.122,0.074),lathe(0.07,0.086),lathe(0.0,0.086)
+    ],bloodshot.LatheOptions { segments: 80u32 })
+    for j in 0..38 {
+        let a = std.f32.TAU*j.to_f32()/38.0
+        m.push_beveled_box(v(0.013,0.108,0.016),0.005,1,polar(a,0.139,0.0))
+    }
+    m
+}
+priv fn chassis() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D.lathe_profile([
+        lathe(1.05,-0.325),lathe(1.252,-0.325),lathe(1.308,-0.297),lathe(1.309,-0.271)
+        lathe(1.365,-0.264),lathe(1.391,-0.231),lathe(1.391,-0.208),lathe(1.379,-0.19)
+        lathe(1.379,-0.112),lathe(1.411,-0.096),lathe(1.412,-0.071),lathe(1.402,-0.057)
+        lathe(1.366,-0.041),lathe(1.176,-0.041),lathe(1.15,-0.07),lathe(1.05,-0.325)
+    ],bloodshot.LatheOptions { segments: 200u32 })
+    for h in 0..2 {
+        let sign = 2.0*h.to_f32()-1.0
+        for i in 0..2 {
+            let dir = 2.0*i.to_f32()-1.0
+            m.push_beveled_box(v(0.143,0.196,0.64),0.047,3,at(dir*0.604,-0.185,sign*1.352).pitch(0.224*sign).yaw(-sign*dir*0.062))
+            m.push_beveled_box(v(0.144,0.172,0.18),0.028,3,at(dir*0.591,-0.261,sign*1.606))
+        }
+        m.push_tube(v(-0.599,-0.26,sign*1.58),v(0.599,-0.26,sign*1.58),bloodshot.TubeOptions { r0: 0.036,r1: 0.036,segments: 24,cap: true })
+    }
+    m
+}
+priv fn bezel() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D.ring(1.205,1.351,0.103,0.018,192)
+    m.push_mesh(bloodshot.Mesh3D.ring(1.345,1.378,0.022,0.006,192),at(0.0,-0.033,0.0))
+    m.push_mesh(bloodshot.Mesh3D.ring(1.191,1.217,0.026,0.007,192),at(0.0,0.009,0.0))
+    for i in 0..156 {
+        let a = std.f32.TAU*i.to_f32()/156.0
+        m.push_beveled_box(v(0.028,0.067,0.033),0.007,1,polar(a,1.35,0.008))
+    }
+    m
+}
+priv fn brass_indices() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for i in 0..60 {
+        let a = std.f32.TAU*i.to_f32()/60.0
+        if i%5==0 {
+            m.push_beveled_box(v(0.066,0.035,0.213),0.008,2,polar(a,1.036,0.027))
+        } else {
+            m.push_beveled_box(v(0.011,0.01,0.063),0.002,1,polar(a,1.10,0.009))
+        }
+    }
+    for i in 0..240 {
+        if i%4!=0 {
+            m.push_box_xform(v(0.0035,0.004,0.022),polar(std.f32.TAU*i.to_f32()/240.0,1.137,0.008),1.0)
+        }
+    }
+    m.push_mesh(bloodshot.Mesh3D.ring(1.161,1.171,0.013,0.004,180),at(0.0,0.009,0.0))
+    m.push_mesh(bloodshot.Mesh3D.ring(0.897,0.906,0.012,0.002,168),at(0.0,0.005,0.0))
+    m
+}
+priv fn inlay() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for i in 0..12 {
+        m.push_beveled_box(v(0.031,0.006,0.156),0.002,1,polar(std.f32.TAU*i.to_f32()/12.0,1.036,0.045))
+    }
+    m
+}
+priv fn wheel() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D.ring(0.735,0.920,0.132,0.019,76)
+    m.push_mesh(bloodshot.Mesh3D.ring(0.148,0.29,0.16,0.025,44),at(0.0,0.0,0.0))
+    for i in 0..30 {
+        let a = std.f32.TAU*i.to_f32()/30.0
+        m.push_beveled_box(v(0.098,0.127,0.174),0.017,1,polar(a,0.951,0.0))
+        if i%6 == 0 {
+            m.push_beveled_box(v(0.091,0.106,0.558),0.015,1,polar(a,0.506,0.0))
+        }
+    }
+    m
+}
+priv fn pointer() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D.extrude_polygon([
+        bloodshot.pt2(0.0,1.0),bloodshot.pt2(-0.051,0.759),bloodshot.pt2(-0.019,0.06)
+        bloodshot.pt2(-0.02,-0.085),bloodshot.pt2(0.0,-0.14),bloodshot.pt2(0.02,-0.085)
+        bloodshot.pt2(0.019,0.06),bloodshot.pt2(0.051,0.759)
+    ],[],bloodshot.ExtrudeOptions { depth: 0.02,bevel: 0.006,bevel_segments: 2u32 })
+    let p = bloodshot.Mesh3D {}
+    p.push_mesh(m,bloodshot.Transform3D {}.pitch(-1.5707963))
+    p
+}
+priv fn seconds() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D.ring(0.046,0.065,0.012,0.003,48)
+    m.push_beveled_box(v(0.014,0.013,1.254),0.003,1,at(0.0,0.0,-0.683))
+    m.push_beveled_box(v(0.027,0.013,0.122),0.003,1,at(0.0,0.0,0.127))
+    m.push_mesh(bloodshot.Mesh3D.ring(0.043,0.060,0.015,0.004,40),at(0.0,0.0,0.23))
+    m
+}
+priv fn gradations() -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for k in 0..120 {
+        let major = k%10==0
+        let w = if major { 0.018f32 } else { 0.006f32 }
+        let d = if major { 0.073f32 } else if k%2==0 { 0.041f32 } else { 0.018f32 }
+        m.push_box_xform(v(w,0.006,d),polar(std.f32.TAU*k.to_f32()/120.0,1.238+d*0.5,0.053),1.0)
+    }
+    m
+}

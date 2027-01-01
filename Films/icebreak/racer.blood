@@ -1,0 +1,94 @@
+namespace bloodshot.icebreak
+
+/// Jet-pipe fasteners, ceramic liners, hydraulic rams, pressure rings and exit vanes.
+priv fn compressor(layer:u64) -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    if layer==0 {
+        m.push_mesh(bloodshot.Mesh3D.ring(0.101,0.194,0.047,0.004,96),at(0.0,0.018,0.0))
+        m.push_mesh(bloodshot.Mesh3D.ring(0.112,0.161,0.113,0.008,96),at(0.0,0.09,0.0))
+        m.push_mesh(bloodshot.Mesh3D.ring(0.084,0.115,0.054,0.005,96),at(0.0,0.115,0.0))
+    } else if layer==1 {
+        m.push_mesh(bloodshot.Mesh3D.ring(0.157,0.17,0.012,0.002,96),at(0.0,0.133,0.0))
+        m.push_mesh(bloodshot.Mesh3D.ring(0.099,0.111,0.005,0.001,88),at(0.0,0.157,0.0))
+        m.push_mesh(bloodshot.mesh_torus(0.194,0.004,96,8),at(0.0,0.017,0.0))
+    } else {
+        m.push_mesh(bloodshot.Mesh3D.ring(0.109,0.117,0.01,0.001,96),at(0.0,0.152,0.0))
+        m.push_mesh(bloodshot.Mesh3D.ring(0.089,0.092,0.01,0.001,96),at(0.0,0.164,0.0))
+    }
+    for j in 0..20 {
+        let a=std.f32.TAU*j.to_f32()/20.0
+        if layer==0 {
+            m.push_beveled_box(v(0.046,0.046,0.034),0.004,2,polar(a,0.174,0.056))
+        } else if layer==1 {
+            m.push_mesh(bloodshot.Mesh3D.cylinder(0.006,0.097,12,true),polar(a,0.179,0.091).pitch(0.278))
+            m.push_mesh(bloodshot.Mesh3D.cylinder(0.011,0.045,12,true),polar(a,0.183,0.076).pitch(0.278))
+            m.push_beveled_box(v(0.019,0.013,0.031),0.002,1,polar(a,0.129,0.147).yaw(-0.287))
+            m.push_mesh(bloodshot.Mesh3D.cylinder(0.004,0.02,6,true),polar(a,0.152,0.15))
+        } else {
+            m.push_beveled_box(v(0.018,0.006,0.004),0.001,1,polar(a,0.193,0.062))
+        }
+    }
+    m
+}
+priv fn plating(kind:u64) -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    for i in 0..2 {
+        let d=2.0*i.to_f32()-1.0
+        if kind==0 {
+            for j in 0..10 {
+                let z=0.129+0.066*j.to_f32()
+                m.push_beveled_box(v(0.053,0.032,0.044),0.005,2,at(d*0.207,0.149,z).yaw(0.23*d))
+            }
+            for j in 0..6 {
+                m.push_beveled_box(v(0.082,0.02,0.029),0.003,2,at(d*0.628,0.001,0.467+j.to_f32()*0.043).yaw(0.25*d))
+            }
+            m.push_beveled_box(v(0.072,0.073,0.587),0.023,2,at(d*0.78,-0.01,0.672))
+            m.push_mesh(bloodshot.Mesh3D.cylinder(0.111,0.5,48,true),axis(d*0.325,-0.012,0.718))
+            for j in 0..4 {
+                m.push_mesh(bloodshot.mesh_torus(0.173,0.006,56,6),axis(d*0.324,-0.012,0.272+0.174*j.to_f32()))
+                m.push_mesh(bloodshot.mesh_torus(0.053,0.005,40,6),axis(d*1.067,0.0,0.594+0.119*j.to_f32()))
+            }
+            wire(mut m,v(d*0.549,-0.003,0.157),v(d*1.008,-0.003,0.684),0.016)
+            wire(mut m,v(d*0.532,-0.003,0.805),v(d*1.046,-0.003,1.002),0.013)
+            wire(mut m,v(d*0.151,0.119,0.096),v(d*0.191,0.137,0.713),0.015)
+        } else if kind==1 {
+            let base=at(0.311*d,0.123,0.045).yaw(-1.5708).rotated_about(v(0.0,0.0,1.0),-0.41*d)
+            let insert=bloodshot.Mesh3D.extrude_polygon([
+                bloodshot.pt2(0.043,0.019),bloodshot.pt2(0.573,0.019),bloodshot.pt2(0.817,0.373),bloodshot.pt2(0.622,0.373)
+            ],[],bloodshot.ExtrudeOptions {depth:0.060,bevel:0.006,bevel_segments:2})
+            m.push_mesh(insert,base)
+            for j in 0..8 {
+                m.push_beveled_box(v(0.036,0.017,0.119),0.004,2,at(d*(0.552+0.062*j.to_f32()),0.007,0.728+0.023*j.to_f32()).yaw(0.32*d))
+            }
+            wire(mut m,v(d*0.523,0.009,0.133),v(1.006*d,0.009,0.663),0.009)
+            m.push_mesh(bloodshot.mesh_torus(0.18,0.008,56,6),axis(d*0.324,-0.012,0.764))
+            m.push_mesh(bloodshot.Mesh3D.cylinder(0.026,0.413,24,true),axis(d*1.067,0.0,0.242))
+            wire(mut m,v(d*0.078,0.221,0.118),v(d*0.078,0.202,0.574),0.007)
+        } else {
+            m.push_beveled_box(v(0.023,0.012,0.381),0.003,2,at(0.781*d,0.032,0.618))
+            m.push_mesh(bloodshot.Mesh3D.cylinder(0.029,0.01,20,true),axis(d*0.78,-0.01,0.967))
+            m.push_mesh(bloodshot.mesh_torus(0.173,0.004,64,6),axis(d*0.324,-0.012,0.696))
+            for j in 0..5 {
+                m.push_beveled_box(v(0.012,0.041,0.006),0.001,1,at(d*(0.032+0.015*j.to_f32()),0.004,0.874))
+            }
+        }
+    }
+    m
+}
+/// A plume of splinters that shears away at the edge of the gap.
+priv fn spray(r:Skiff,mut s:bloodshot.Scene3D,t:f32,dt:f32,ice:bloodshot.Material3D) {
+    if t<2.49 || t>3.897 {return}
+    for j in 0..112 {
+        let a=j.to_f32()
+        let q=t-2.662-rand(a)*0.28
+        if q>0.0 {
+            let u=rand(a+0.73)
+            let speed=v(-1.16-3.21*u,4.121*(rand(a+0.341)-0.51),-0.49-3.252*rand(a+0.111))
+            let p=v(-1.388-0.31*rand(a+0.14),1.1+1.21*(rand(2.0*a+0.7)-0.55),-34.1+0.52*rand(a+0.321)).add(speed.mul(q))
+            let size=0.004+0.073*rand(a+0.391)*u
+            let l=bloodshot.Transform3D.at(p).yaw(a*13.36+q*4.501).pitch(a*3.075+q*8.2).scaled(size*1.133,size*0.62,size*1.626)
+            let b=bloodshot.Transform3D.at(p.add(speed.mul(dt))).yaw(a*13.36+(q+dt)*4.501).pitch(a*3.075+(q+dt)*8.2).scaled(size*1.133,size*0.62,size*1.626)
+            s.moving_instance(r.shard,l,b,ice)
+        }
+    }
+}

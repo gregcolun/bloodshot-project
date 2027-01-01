@@ -1,0 +1,197 @@
+/// Strike | An original Bloodshot short.
+namespace bloodshot.strike
+
+priv fn v(x: f32,y: f32,z: f32) -> bloodshot.V3 { bloodshot.v3(x,y,z) }
+priv fn at(x: f32,y: f32,z: f32) -> bloodshot.Transform3D { bloodshot.Transform3D.at(v(x,y,z)) }
+priv fn smooth(t: f32,lo: f32,hi: f32) -> f32 {
+    let u = ui.clamp01((t-lo)/(hi-lo))
+    u*u*(3.0-2.0*u)
+}
+priv fn matte(c: bloodshot.V3) -> bloodshot.Material3D { bloodshot.Material3D { albedo: c, roughness: 0.57 } }
+priv fn glow(c: bloodshot.V3) -> bloodshot.Material3D { bloodshot.Material3D { albedo: v(0.0,0.0,0.0),emission: c } }
+priv fn wire(mut m: bloodshot.Mesh3D,a: bloodshot.V3,b: bloodshot.V3,w: f32) {
+    m.push_tube(a,b,bloodshot.TubeOptions {r0:w,r1:w,cap:true,segments:10})
+}
+pub struct Match {
+    priv jersey: bloodshot.MeshId
+    priv lines: bloodshot.MeshId
+    priv ten: bloodshot.MeshId
+    priv top: bloodshot.MeshId
+    priv band: bloodshot.MeshId
+    priv bicep: bloodshot.MeshId
+    priv forearm: bloodshot.MeshId
+    priv fingers: bloodshot.MeshId
+    priv hairtips:bloodshot.MeshId
+    priv acting: Vec<Performance>
+    priv faces: Vec<bloodshot.GlbInstance3D>
+    priv man:bloodshot.MeshId
+    priv sash:bloodshot.MeshId
+    priv wallframe:bloodshot.MeshId
+    priv second:bool
+    priv panel: bloodshot.MeshId
+    priv ball: bloodshot.MeshId
+    priv box: bloodshot.MeshId
+    priv tube: bloodshot.MeshId
+    priv dial: f32
+    priv white: bloodshot.MeshId
+    priv black: bloodshot.MeshId
+    priv turf: bloodshot.MeshId
+    priv stripe: bloodshot.MeshId
+    priv grass: bloodshot.MeshId
+    priv paint: bloodshot.MeshId
+    priv posts: bloodshot.MeshId
+    priv net: bloodshot.MeshId
+    priv pockets: Vec<bloodshot.MeshId>
+    priv stands: bloodshot.MeshId
+    priv bars: bloodshot.MeshId
+    priv led: bloodshot.MeshId
+    priv fans: bloodshot.MeshId
+    priv whitefans: bloodshot.MeshId
+    priv darkfans: bloodshot.MeshId
+    priv heads: bloodshot.MeshId
+    priv flash: bloodshot.MeshId
+    priv bulbs: bloodshot.MeshId
+    priv upper: bloodshot.MeshId
+    priv sole: bloodshot.MeshId
+    priv laces: bloodshot.MeshId
+    priv outsole: bloodshot.MeshId
+    priv piping: bloodshot.MeshId
+    priv studs: bloodshot.MeshId
+    priv calf: bloodshot.MeshId
+    priv cuff: bloodshot.MeshId
+    priv trim: bloodshot.MeshId
+    priv quad: bloodshot.MeshId
+    priv kit: bloodshot.MeshId
+    priv braid: bloodshot.MeshId
+    priv glove: bloodshot.MeshId
+    priv rubber: bloodshot.MeshId
+    priv wrist: bloodshot.MeshId
+    priv leftarm:bloodshot.DynamicMesh3D
+    priv rightarm:bloodshot.DynamicMesh3D
+    priv torn: bloodshot.MeshId
+}
+impl bloodshot.Painter for Match {
+    fn draw(r: Match,sample: bloodshot.Sample,mut stage: bloodshot.Stage,mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("Strike",ui.Box {w: ui.Sizing.Fill,h: ui.Sizing.Fill}) { mut _v =>
+            let raw = bloodshot.secs(sample.t_ns)-3.6
+            let t = if r.second {bloodshot.secs(sample.t_ns)} else {ramp(raw)}
+            let dt = if r.second {stage.shutter_s} else {ramp(raw+stage.shutter_s)-t}
+            let eye=if r.second {comparison(t)} else {shot(t)}
+            let end=if r.second {comparison(t+dt)} else {shot(t+dt)}
+            stage.scene3d.begin_shutter(eye,end,bloodshot.Trace3D {
+                spp: 24u32,bounces: 2u32,firefly_limit:2.34,filter_glossy:1.1,sample_key: .Some(718u64), denoise_passes: 3u32
+                coverage_filter: 0.87, exposure:1.05,environment:v(0.002,0.004,0.012),zenith:v(0.062,0.092,0.173), dome_power:2.35
+            })
+            if r.second {replay(r,mut stage.scene3d,t,dt)} else {play(r,mut stage.scene3d,t,dt)}
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade { log_contrast:1.13,bloom_threshold:1.25,bloom_intensity:0.16,bloom_radius_px:37.0,vignette:0.36 })
+        }
+    }
+}
+priv fn film(value: f32,second:bool) -> bloodshot.Scene<Match> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let faces=bloodshot.load_gltf_file(mut g,"src/examples/studies/strike/players.glb")?
+    let cap=g.mesh(faces[6].part.mesh)?
+    let acting:Vec<Performance>=[]
+    for i in 0..3 {
+        acting.push(performance(mut g,faces,i,false)?)
+        acting.push(performance(mut g,faces,i,true)?)
+    }
+    let pockets: Vec<bloodshot.MeshId> = []
+    for j in 0..19 {pockets.push(g.add(pocket(j)))}
+    let rig = Match {
+        pockets:move pockets
+        man:g.add(dummy()),wallframe:g.add(rails_dummy()),sash:g.add(sash()),second:second
+        jersey:g.add(torso())
+        lines:g.add(stripes())
+        ten:g.add(numeral())
+        top:g.add(sleeve_top())
+        band:g.add(band())
+        bicep:g.add(bicep())
+        forearm:g.add(lower_arm())
+        fingers:g.add(hand())
+        hairtips:g.add(crop(cap))
+        faces: move faces
+        acting: move acting
+        panel: g.add(bloodshot.Mesh3D.panel()),ball: g.add(bloodshot.Mesh3D.sphere(1.0,3))
+        box: g.add(bloodshot.Mesh3D.slab_segs(v(1.0,1.0,1.0),0.096,2))
+        tube: g.add(bloodshot.Mesh3D.cylinder(1.0,1.0,16,true)),dial: value
+        white:g.add(match_ball(0)),black:g.add(match_ball(1)),turf:g.add(lawn(0)),stripe:g.add(lawn(1)),grass:g.add(fibers())
+        paint:g.add(markings()),posts:g.add(woodwork()),net:g.add(netting())
+        stands:g.add(stadium()),bars:g.add(boards()),led:g.add(rails()),fans:g.add(crowd(0)),whitefans:g.add(crowd(1)),darkfans:g.add(crowd(2)),heads:g.add(crowd(3)),flash:g.add(crowd(4)),bulbs:g.add(beam())
+        upper:g.add(boot()),sole:g.add(plate()),laces:g.add(lacing()),outsole:g.add(swoop()),piping:g.add(detail()),studs:g.add(cleats())
+        calf:g.add(sock()),cuff:g.add(hoops()),trim:g.add(ribs()),quad:g.add(thigh()),kit:g.add(shorts()),braid:g.add(hem())
+        glove:g.add(palm()),rubber:g.add(grip()),wrist:g.add(guard()),leftarm:g.add_dynamic_mesh(jersey_arm(false),true)?,rightarm:g.add_dynamic_mesh(jersey_arm(true),true)?,torn:g.add(blade())
+    }
+    if second {
+        let seq = bloodshot.Seq.new()
+    seq.seek(bloodshot.ms(0))
+    let _ = seq.beat("Set")
+    seq.seek(bloodshot.ms(520))
+    let _ = seq.beat("Straight")
+    seq.seek(bloodshot.ms(1600))
+    let _ = seq.beat("Block")
+    seq.seek(bloodshot.ms(2480))
+    let _ = seq.beat("Second chance")
+    seq.seek(bloodshot.ms(4050))
+    let _ = seq.beat("Bend")
+    seq.seek(bloodshot.ms(5250))
+    let _ = seq.beat("Goal")
+    seq.seek(bloodshot.ms(6000))
+    return bloodshot.Scene<Match> {
+        title:"Bend",duration_ns:bloodshot.ms(6000),rig:move rig, geometry:move g
+        spec:bloodshot.CanvasSpec {fps:bloodshot.Fps(30u32),..bloodshot.CanvasSpec.hd1080p60()}
+        tl:seq.compile_timeline()?,audio:[]
+    }
+
+    }
+    let seq = bloodshot.Seq.new()
+    seq.seek(bloodshot.ms(0))
+    let _ = seq.beat("First touch")
+    seq.seek(bloodshot.ms(1800))
+    let _ = seq.beat("Cut")
+    seq.seek(bloodshot.ms(3600))
+    let _ = seq.beat("Last stride")
+    seq.seek(bloodshot.ms(4730))
+    let _ = seq.beat("Plant")
+    seq.seek(bloodshot.ms(5400))
+    let _ = seq.beat("Impact")
+    seq.seek(bloodshot.ms(5700))
+    let _ = seq.beat("Lift")
+    seq.seek(bloodshot.ms(7550))
+    let _ = seq.beat("Dive")
+    seq.seek(bloodshot.ms(8450))
+    let _ = seq.beat("Net")
+    seq.seek(bloodshot.ms(9000))
+    bloodshot.Scene<Match> {
+        title:"Strike",duration_ns:bloodshot.ms(9000),rig:move rig, geometry:move g
+        spec:bloodshot.CanvasSpec {fps:bloodshot.Fps(30u32),..bloodshot.CanvasSpec.hd1080p60()}
+        tl:seq.compile_timeline()?,audio:[]
+    }
+}
+priv fn control(mut p: bloodshot.FilmParams,second:bool) -> Result<f32,bloodshot.Error> {
+    try {
+        let x = p.float(bloodshot.FloatParam {name:if second {"trail"} else {"turf"},domain:.Look,initial:1.0,min:0.0,max:1.0,help:if second {"Spin trace intensity."} else {"Turf kicked up by the striking foot."}})?
+        .Ok(x.to_f32())
+    } catch { e => .Err(e) }
+}
+pub fn start(second:bool) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,ui.WindowHost,bloodshot.Host,bloodshot.TextHost } {
+        let params = try { bloodshot.FilmParams.parse(std.os.args())? } catch { u => return cli.report(u) }
+        try {
+            params.apply_cli_overrides()?
+            let level=match control(mut params,second) {
+                .Ok(p) => p
+                .Err(e) => fail e
+            }
+            let .Some(opts) = params.finish()? else { return 0u8 }
+            let scene=film(level,second)?
+            bloodshot.run_scene_cli(scene,opts)
+        } catch {
+            e => {
+                std.sys.Stdio.eprintln("Bloodshot could not open Strike. ${e.detail}")
+                1u8
+            }
+        }
+}
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {start(false)}
+}

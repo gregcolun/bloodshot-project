@@ -1,0 +1,157 @@
+namespace bloodshot.strike
+
+/// Time remap for first contact, slow into impact and spring away.
+priv fn ramp(t:f32) -> f32 {
+    let d=t-1.8
+    t-0.777*d*std.f32.exp(-45.0*d*d)
+}
+priv fn clock(t:f32) -> f32 {
+    let dt=std.f32.max(0.0,t-1.8)
+    if dt<0.46 {return dt*(0.171+0.137*dt)}
+    if dt<2.76 {
+        let p=(dt-0.46)/2.3
+        return 0.1076492+0.683192*p+0.2091588*p*p
+    }
+    1.0+0.18*ui.clamp01((dt-2.76)/0.812)
+}
+priv fn shot(t:f32) -> bloodshot.Camera3D {
+    if t< -2.215 {
+        let k=12.0+t/0.30
+        let a=smooth(k,-0.5,5.1)
+        let base=run_hip(k)
+        let target=v(base.x-0.181,0.911-0.034*a,base.z-0.64-0.112*a)
+        let eye=target.add(v(-4.278+1.352*a,-0.217+0.589*a,3.096+1.614*a))
+        return bloodshot.Camera3D.photograph(eye,target,eye.distance(target),0.24,0.562,24.0)
+    }
+    if t< -0.946 {
+        let k=12.0+t/0.30
+        let a=smooth(k,4.0,9.05)
+        let b=dribble(k)
+        let target=v(b.x+0.152*a,0.332+0.053*a,b.z+0.177)
+        let eye=target.add(v(-2.419-0.389*a,-0.176-0.2*a,-0.919+1.774*a))
+        return bloodshot.Camera3D.photograph(eye,target,eye.distance(target),0.24,0.65,29.0)
+    }
+    if t< -0.215 {
+        let a=smooth(t,-1.253,0.693)
+        let p=player(t,0).origin
+        let target=v(p.x-0.19,0.851,p.z-0.105)
+        let eye=target.add(v(-2.328+0.47*a,-0.089+0.515*a,5.658-0.531*a))
+        return bloodshot.Camera3D.photograph(eye,target,eye.distance(target),0.24,0.613,21.0)
+    }
+    if t<0.516 {
+        let follow=smooth(t,-0.411,0.669)
+        let focus=upper_body(t,0,2,false).origin
+        let target=focus.add(v(-0.026,-0.042,-0.052))
+        let eye=target.add(v(-0.772+0.28*follow,-0.021-0.046*follow,-1.301+0.051*follow))
+        return bloodshot.Camera3D.photograph(eye,target,eye.distance(focus)-0.087,0.24,0.611,40.0)
+    }
+    if t<2.2167 {
+        let a=smooth(t,-0.34,1.84)
+        let b=smooth(t,1.819,2.419)
+        let target=v(-0.07+0.069*a,0.372-0.192*a+0.29*b,0.46-0.367*a-2.40*b)
+        let eye=target.add(v(1.78-0.983*a+1.06*b,-0.107+0.087*a+0.246*b,0.24-0.474*a+0.429*b))
+        return bloodshot.Camera3D.photograph(eye,target,eye.sub(target).length(),0.24,0.388,38.0)
+    }
+    let u=clock(t)
+    let ball=flight(u,true)
+    if t<4.0167 {
+        let pan=smooth(t,2.18,4.03)
+        let target=ball.add(v(0.049*pan,0.044+0.173*pan,-0.21*pan))
+        let eye=ball.add(v(0.227-0.804*pan,0.102+0.411*pan,0.834+1.492*pan))
+        return bloodshot.Camera3D.photograph(eye,target,eye.sub(target).length(),0.24,0.345,53.0)
+    }
+    if t>4.647 {
+        let follow=smooth(t,4.66,5.399)
+        let lens=v(-2.459-0.266*follow,2.218-0.708*follow,-20.204-0.247*follow)
+        let point=ball.add(v(0.0,-0.039,0.015))
+        return bloodshot.Camera3D.photograph(lens,point,lens.distance(point),0.24,0.387,24.0)
+    }
+    let dip=smooth(t,4.861,5.444)
+    let down=smooth(t,4.038,4.712)
+    let eye=v(-5.587+1.356*down,1.66+0.626*down-1.073*dip,-8.31-4.266*down)
+    let target=ball.lerp(v(-2.434,1.628,-20.25),0.243+0.194*down-0.105*dip)
+    bloodshot.Camera3D.photograph(eye,target,eye.sub(target).length(),0.24,0.442+0.143*down,20.0+5.0*down)
+}
+priv fn pose(t:f32) -> bloodshot.Transform3D {
+    let u=clock(t)
+    let c=flight(u,true)
+    if t<1.0 {
+        let f=ui.clamp01(t)
+        let p=if t<0.0 {dribble(12.0+t/0.3)} else {v(0.0,0.112,0.439*(1.0-f)*(1.0-f))}
+        return bloodshot.Transform3D.at(p).pitch(p.z/0.11).yaw(0.41+1.5*p.x).pitch(-0.88).scaled(0.11,0.11,0.11)
+    }
+    let squash=0.132*std.f32.exp(-1542.0*(t-1.806)*(t-1.806))
+    at(c.x,c.y+0.048*squash,c.z).scaled(1.0+0.416*squash,1.0+0.416*squash,1.0-squash).yaw(0.41+spin_angle(u,true)).pitch(-0.88-4.1*u).scaled(0.11,0.11,0.11)
+}
+priv fn blade() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.slab_segs(v(0.005,0.021,0.002),0.00071,1)
+}
+priv fn ground_view(r:Match,mut s:bloodshot.Scene3D,t:f32,replay:bool) {
+    let origin=at(0.0,0.0,0.0)
+    if t> -0.216 && t<0.517 {
+        let head=upper_body(t,0,2,false).origin
+        s.area_light(r.panel,head.add(v(-0.82,0.273,-1.544)),head,v(0.0,1.0,0.0),0.975,0.735,v(18.11,16.178,14.66))
+        s.area_light(r.panel,head.add(v(0.85,0.576,0.44)),head,v(0.0,1.0,0.0),0.394,0.326,v(19.45,27.26,38.12))
+    }
+    s.directional(r.panel,v(0.79,-0.614,-0.51).unit(),2.45,v(1.12,1.82,2.985))
+    s.directional(r.panel,v(-0.467,-0.798,0.592).unit(),3.65,v(2.18,1.794,1.452))
+    s.area_light(r.panel,v(1.97,1.916,1.353),v(0.0,0.19,0.152),v(0.0,1.0,0.0),1.862,2.38,v(14.8,16.1,19.9))
+    s.instance(r.turf,origin,bloodshot.Material3D {albedo:v(0.014,0.115,0.035),grain:.Pigment,texture_strength:0.49,texture_scale:38.2,roughness:0.86})
+    s.instance(r.stripe,origin,bloodshot.Material3D {albedo:v(0.008,0.083,0.026),grain:.Pigment,texture_strength:0.56,texture_scale:42.0,roughness:0.87})
+    let rows=if replay {2u64} else if t< -2.061 {7u64} else {5u64}
+    for j in 0..rows {
+        s.instance(r.grass,at(0.0,0.0,3.321*j.to_f32()-3.321),matte(v(0.048,0.262,0.054)))
+        s.instance(r.grass,at(0.0,0.0,3.321*j.to_f32()-3.37).yaw(3.14159),matte(v(0.009,0.134,0.018)))
+    }
+    s.instance(r.paint,origin,matte(v(0.791,0.854,0.92)))
+    s.instance(r.posts,origin,matte(v(0.938,0.964,0.993)))
+    let cell=std.f32.min(18.0,std.f32.max(0.0,(t-4.76)*30.0)).to_u64()
+    let threads=matte(v(0.87,0.91,0.932))
+    s.instance(r.net,at(0.0,0.0,-20.0),threads)
+    s.instance(r.pockets[cell],at(0.0,0.0,-20.0),threads)
+    let sectors=if replay {3u64} else if t> -0.216 && t<0.518 {4u64} else {3u64}
+    for i in 0..sectors {
+        let side=if i==0 {0.0f32} else if i==1 {1.0f32} else if i==3 {2.0f32} else {-1.0f32}
+        let arena=origin.yaw(1.5707963*side)
+        s.instance(r.stands,arena,matte(v(0.004,0.009,0.016)))
+        s.instance(r.bars,arena,glow(v(0.006,0.059,0.187)))
+        s.instance(r.led,arena,glow(v(0.148,0.528,0.956)))
+        s.instance(r.fans,arena,matte(v(0.01,0.036,0.109)))
+        s.instance(r.whitefans,arena,matte(v(0.138,0.101,0.082)))
+        s.instance(r.darkfans,arena,matte(v(0.034,0.017,0.018)))
+        s.instance(r.heads,arena,matte(v(0.138,0.082,0.062)))
+        s.instance(r.flash,arena,glow(v(0.713,0.95,1.34)))
+        s.instance(r.bulbs,arena,glow(v(2.14,2.61,3.32)))
+    }
+}
+priv fn leather_ball(r:Match,mut s:bloodshot.Scene3D,coin:bloodshot.Transform3D,end:bloodshot.Transform3D) {
+    s.moving_instance(r.ball,coin.scaled(0.981,0.981,0.981),end.scaled(0.981,0.981,0.981),matte(v(0.014,0.019,0.035)))
+    s.moving_instance(r.black,coin,end,bloodshot.Material3D {albedo:v(0.003,0.011,0.032),grain:.Pigment,texture_scale:214.0,texture_strength:0.16,roughness:0.33,clearcoat:0.21})
+    s.moving_instance(r.white,coin,end,bloodshot.Material3D {
+        albedo:v(0.925,0.932,0.99),roughness:0.47,clearcoat:0.163
+        grain:.Enamel,texture_scale:277.0,texture_strength:0.219
+    })
+}
+priv fn play(r:Match,mut s:bloodshot.Scene3D,t:f32,dt:f32) {
+    ground_view(r,mut s,t,false)
+    let coin=pose(t)
+    if t<2.2167 {athlete(r,mut s,t,dt,0)}
+    if t< -0.215 {athlete(r,mut s,t,dt,1)}
+    athlete(r,mut s,t,dt,2)
+    let end=pose(t+dt)
+    leather_ball(r,mut s,coin,end)
+    if t>1.785 && t<2.2167 && r.dial>0.0 {
+        for j in 0..53 {
+            let k=j.to_f32()
+            let q=t-1.781-0.076*random(k)
+            let size=random(k+0.781)*0.94+0.33
+            let height=0.009+q*(0.47+random(k+0.8)*1.65)-q*q*3.18
+            if q>0.0 && height>0.0 {
+                let xf=at((random(k+1.1)-0.5)*(0.199+q),height,0.13-q*(1.259+random(k+0.74)*2.61)).yaw(k*12.35+q*27.36).pitch(5.633*k+q*10.2)
+                if random(k+2.61)<=r.dial {
+                    s.instance(r.torn,xf.scaled(size,size,size),matte(v(0.057,0.261,0.031)))
+                }
+            }
+        }
+    }
+}

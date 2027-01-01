@@ -1,0 +1,131 @@
+/// Orrery. A mechanical watch opens into an eight-planet astronomical clock.
+namespace bloodshot.orrery
+
+pub struct Timepiece {
+    priv spring: bloodshot.MeshId
+    priv balance: bloodshot.MeshId
+    priv mounts: bloodshot.MeshId
+    priv gems: bloodshot.MeshId
+    priv cuts: bloodshot.MeshId
+    priv bridge: bloodshot.MeshId
+    priv screws: bloodshot.MeshId
+    priv enamel: bloodshot.MeshId
+    priv loops: bloodshot.MeshId
+    priv panel: bloodshot.MeshId
+    priv sphere: bloodshot.MeshId
+    priv housing: bloodshot.MeshId
+    priv bezel: bloodshot.MeshId
+    priv scales: bloodshot.MeshId
+    priv crown: bloodshot.MeshId
+    priv dial: bloodshot.MeshId
+    priv indices: bloodshot.MeshId
+    priv lume: bloodshot.MeshId
+    priv cog: bloodshot.MeshId
+    priv blade: bloodshot.MeshId
+    priv second: bloodshot.MeshId
+    priv circle: bloodshot.MeshId
+    priv wire: bloodshot.MeshId
+    priv band: bloodshot.MeshId
+    priv pin: bloodshot.MeshId
+    priv baton: bloodshot.MeshId
+    priv caseback: bloodshot.MeshId
+    priv stars: bloodshot.MeshId
+    priv milky: bloodshot.MeshId
+    priv photosphere:bloodshot.Map3D
+    priv jupiter: bloodshot.Map3D
+    priv saturn: bloodshot.Map3D
+    priv earth: bloodshot.Map3D
+    priv red: f32
+}
+
+priv fn parts(mut g: bloodshot.Geometry3D, tint: f32) -> Timepiece fails { bloodshot.Error } {
+    Timepiece {
+        spring:g.add(escapement(0))
+        balance:g.add(escapement(1))
+        mounts:g.add(escapement(2))
+        gems:g.add(escapement(3))
+        cuts:g.add(chapter(0))
+        bridge:g.add(chapter(1))
+        screws:g.add(chapter(2))
+        enamel:g.add(chapter(3))
+        loops:g.add(corona_loops())
+        panel: g.add(bloodshot.Mesh3D.panel())
+        sphere: g.add(bloodshot.Mesh3D.sphere(1.0,3))
+        housing: g.add(chassis()), bezel: g.add(bezel()),scales: g.add(gradations()), crown: g.add(crown())
+        dial: g.add(bloodshot.Mesh3D.cylinder(1.211,0.12,180,true)), indices: g.add(brass_indices())
+        lume: g.add(inlay()), cog: g.add(wheel()), blade: g.add(pointer()), second: g.add(seconds())
+        circle: g.add(bloodshot.Mesh3D.ring(0.93,1.0,0.06,0.012,120))
+        wire: g.add(bloodshot.mesh_torus(1.0,0.0028,240,6))
+        band: g.add(bloodshot.Mesh3D.ring(0.78,1.0,0.016,0.004,128))
+        pin: g.add(bloodshot.Mesh3D.cylinder(1.0,1.0,56,true))
+        baton: g.add(bloodshot.Mesh3D.slab_segs(v(1.0,1.0,1.0),0.09,2))
+        caseback: g.add(bloodshot.Mesh3D.cylinder(1.258,0.156,192,true))
+        stars: g.add(firmament(0.0,9760,0.027)), milky: g.add(firmament(254.0,900,0.051))
+        photosphere: planet_skin(mut g,3)?, jupiter: planet_skin(mut g,0)?, saturn: planet_skin(mut g,1)?, earth: planet_skin(mut g,2)?
+        red: tint
+    }
+}
+
+impl bloodshot.Painter for Timepiece {
+    fn draw(r: Timepiece, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("Orrery",ui.Box { w: ui.Sizing.Fill,h: ui.Sizing.Fill }) { mut _v =>
+            let t = bloodshot.secs(sample.t_ns)
+            let dt = stage.shutter_s
+            let s = bloom(t)
+            stage.scene3d.begin_shutter(watch_camera(t),watch_camera(t+dt),bloodshot.Trace3D {
+                spp: 24u32, bounces: 3u32, sample_key: .Some(921u64), denoise_passes: 3u32
+                coverage_filter: 0.842, exposure: 1.04,firefly_limit:8.0,filter_glossy:0.9
+                environment: v(0.005,0.011,0.029).mul(1.0-0.64*s)
+                zenith: v(0.15,0.185,0.28).mul(1.0-s*0.9), dome_power: 2.5
+            })
+            studio(r,mut stage.scene3d,t)
+            clockwork(r,mut stage.scene3d,t,dt)
+            heavens(r,mut stage.scene3d,t,dt)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.065, bloom_threshold: 1.18, bloom_intensity: 0.068+0.08*s
+                bloom_radius_px: 26.0, vignette: 0.25
+            })
+        }
+    }
+}
+
+priv fn film(tint: f32) -> bloodshot.Scene<Timepiece> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let watch = parts(mut g,tint)?
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Escapement")
+    seq.seek(bloodshot.ms(1600))
+    let _ = seq.beat("Release")
+    seq.seek(bloodshot.ms(2850))
+    let _ = seq.beat("Ignition")
+    seq.seek(bloodshot.ms(4600))
+    let _ = seq.beat("Expansion")
+    seq.seek(bloodshot.ms(6900))
+    let _ = seq.beat("Orrery")
+    seq.seek(bloodshot.ms(9000))
+    bloodshot.Scene<Timepiece> {
+        title: "Orrery", duration_ns: bloodshot.ms(9000), rig: move watch, geometry: move g
+        spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(30u32), ..bloodshot.CanvasSpec.hd1080p60() }
+        tl: seq.compile_timeline()?,audio: []
+    }
+}
+
+priv fn controls(mut p: bloodshot.FilmParams) -> Result<f32,bloodshot.Error> {
+    try {
+        let tint = p.float(bloodshot.FloatParam {
+            name: "vermilion", domain: .Look, initial: 1.0, min: 0.0,max: 1.0
+            help: "Seconds hand. Zero gives blue steel. One gives vermilion."
+        })?
+        .Ok(tint.to_f32())
+    } catch { e => .Err(e) }
+}
+
+priv fn build(tint: f32) -> Result<bloodshot.Scene<Timepiece>,bloodshot.Error> {
+    try { .Ok(film(tint)?) } catch { e => .Err(e) }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        bloodshot.run_parametric_cli(std.os.args(),controls,build)
+    }
+}

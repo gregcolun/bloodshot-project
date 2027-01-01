@@ -1,0 +1,7 @@
+# Character sources
+
+The footballers are fictional adult characters. Their body shapes, uniforms, goalkeeper gloves, and motion are built in the Blood scene. The fitted heads use MakeHuman's base geometry, morph targets, diffuse maps, eyebrows, eyes and short hair. The conversion tool selects the head, fits the accessories, derives the effort and blink poses, crops the texture maps and writes a GLB with a fixed mesh order for the renderer.
+
+The data came from [makehuman-data 0.0.2](https://www.npmjs.com/package/makehuman-data/v/0.0.2), packaged by wassname. The package readme credits the MakeHuman contributors and identifies the inherited MakeHuman AGPLv3-derived licence. See [MakeHuman's licensing page](https://static.makehumancommunity.org/about/license.html) and [upstream licence](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md). The older package and its source notices should be consulted if you redistribute mesh files.
+
+The download contains a conversion script. To build the player asset, run `Players/Build Players.command` once from the extracted project. It obtains the pinned archive with npm package scripts disabled, checks the SHA-256 digest, extracts the data to a temporary directory, and generates `Films/strike/players.glb`. The two football clips both read this file. Node, npm, FFmpeg and ffprobe are required. You can also provide an existing local copy of the package by setting MODEL_ARCHIVE to its absolute path.

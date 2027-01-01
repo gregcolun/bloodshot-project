@@ -1,0 +1,74 @@
+/// Brass orbits. Distances and radii have been compressed for visibility.
+namespace bloodshot.orrery
+
+priv fn orbit_size(i: u64,u: f32) -> f32 {
+    let tracks = [0.745f32,1.03,1.36,1.68,2.08,2.624,3.063,3.493]
+    0.605+(tracks[i]-0.605)*u
+}
+priv fn body_radius(i: u64,u: f32) -> f32 {
+    let radii = [0.075f32,0.116,0.141,0.098,0.312,0.235,0.165,0.158]
+    0.055+(radii[i]-0.055)*u
+}
+priv fn planet(t: f32,i: u64) -> bloodshot.Transform3D {
+    let f = i.to_f32()
+    let u = unfurl(t,f)
+    let ring = orbit_size(i,u)
+    let ends = [4.403f32,8.08,6.313,5.253,3.58,7.433,4.623,-0.305]
+    let angle = seat_angle(i)*(1.0-u) + u*(ends[i]+orbit_phase(t,f))
+    let y = 0.091+0.058*unlock(t)+0.115*u+std.f32.sin(std.f32.PI*u)*(0.36+0.16*std.f32.sin(2.8*f))
+    let radius = body_radius(i,u)
+    at(std.f32.sin(angle)*ring,y,-std.f32.cos(angle)*ring).rotated_about(v(0.0,0.0,1.0),0.24*std.f32.cos(f)+0.21*u).pitch(-0.34*u).yaw(-0.55*t+f).scaled(radius,radius*(0.594+0.406*u),radius)
+}
+priv fn satellite(t: f32,i: u64) -> bloodshot.Transform3D {
+    let pos = planet(t,i).origin
+    let u = unfurl(t,i.to_f32())
+    let phase = 2.43*t
+    let d = 0.246*u
+    let w = 0.038*u
+    at(pos.x+d*std.f32.cos(phase),pos.y+0.069*std.f32.sin(phase)*u,pos.z+d*std.f32.sin(phase)).scaled(w,w,w)
+}
+priv fn heavens(r: Timepiece,mut s: bloodshot.Scene3D,t:f32,dt:f32) {
+    let b = bloom(t)
+    let sky = 0.01+0.99*b
+    s.instance(r.stars,at(0.0,0.0,0.0),bloodshot.Material3D { albedo: v(0.0,0.0,0.0),emission: v(1.12,1.61,3.1).mul(sky) })
+    s.instance(r.milky,at(0.0,0.0,0.0),bloodshot.Material3D { albedo: v(0.0,0.0,0.0),emission: v(3.9,3.0,1.95).mul(sky) })
+    if b>0.001 {
+        let corona=at(0.0,0.249+0.015*b,0.0).pitch(0.38*t).yaw(0.274*t).scaled(b,b,b)
+        s.instance(r.loops,corona,bloodshot.Material3D { albedo:v(0.0,0.0,0.0),emission:v(2.66,0.593,0.094).mul(b) })
+        let radius=0.024+0.407*b
+        s.instance(r.sphere,at(0.0,0.249+0.015*b,0.0).yaw(0.331*t).pitch(-0.37).scaled(radius,radius,radius),bloodshot.Material3D {
+            albedo:v(0.002,0.0,0.0),emissive_map:r.photosphere,emission:v(5.741,4.12,2.28).mul(b)
+        })
+        s.star(r.sphere,v(0.0,0.249+0.015*b,0.0),bloodshot.Stellar3D {
+            radius: radius*0.977,radiance: v(9.7,3.079,0.59).mul(b),transmission: 0.082
+            convection: 0.97,time_s: t,corona: bloodshot.Corona3D { electrons: 0.092*b,hydrogen: 0.143*b,dust: 0.007*b,activity: 0.92,stars: 0.019*b }
+        })
+    }
+    let tones = [v(0.48,0.407,0.351),v(0.987,0.56,0.189),v(0.95,0.98,1.0),v(0.85,0.111,0.032),v(1.0,1.0,1.0),v(1.0,1.0,1.0),v(0.08,0.749,0.9),v(0.034,0.19,0.975)]
+    for i in 0..8 {
+        let u = unfurl(t,i.to_f32())
+        let skin = if i==2 {r.earth} else if i==4 {r.jupiter} else if i==5 {r.saturn} else {bloodshot.Map3D {}}
+        let stone = bloodshot.Material3D {
+            albedo: tones[i],albedo_map: skin,metallic: 0.37*(1.0-u),roughness: 0.136+0.49*u,clearcoat: 0.72-0.58*u
+            grain: .Pigment, texture_strength: 0.175*u, texture_scale: 11.0
+        }
+        let p = planet(t,i)
+        s.moving_instance_trs(r.sphere,p,planet(t+dt,i),stone)
+        if u>0.012 {
+            let d = orbit_size(i,u)
+            s.instance(r.wire,at(0.0,0.159+0.105*u,0.0).scaled(d,0.91,d),bloodshot.Material3D {
+                albedo: v(0.0,0.0,0.0), emission: v(0.671,0.355,0.139).mul(u)
+            })
+            if i==2 {
+                s.moving_instance_trs(r.sphere,satellite(t,i),satellite(t+dt,i),bloodshot.Material3D { albedo: v(0.54,0.574,0.63),roughness: 0.78 })
+            }
+            if i==5 {
+                let center = bloodshot.Transform3D.at(p.origin).rotated_about(v(0.0,0.0,1.0),0.414).pitch(-0.10)
+                let size = 0.507*u
+                s.instance(r.band,center.scaled(size,0.27,size),bloodshot.Material3D { albedo: v(0.96,0.749,0.46),metallic: 0.12,roughness: 0.43 })
+                s.instance(r.circle,center.scaled(size*1.11,0.089,size*1.11),bloodshot.Material3D { albedo: v(0.818,0.573,0.306),roughness: 0.66 })
+                s.instance(r.circle,center.scaled(size*0.745,0.094,size*0.745),bloodshot.Material3D { albedo: v(0.726,0.414,0.218),roughness: 0.58 })
+            }
+        }
+    }
+}

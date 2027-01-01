@@ -1,0 +1,202 @@
+/// Halo. A miniature blue planet in a machined gold dial.
+/// A four-second study with procedural stereo effects. Everything in the picture is made from geometry.
+namespace bloodshot.halo
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+@derive(Copy)
+pub struct Halo {
+    priv sphere: bloodshot.MeshId
+    priv inner: bloodshot.MeshId
+    priv dial: bloodshot.MeshId
+    priv rim: bloodshot.MeshId
+    priv tick: bloodshot.MeshId
+    priv card: bloodshot.MeshId
+}
+
+// The timing and camera helpers also work on a shorter timeline.
+priv fn glide(u: f32, x1: f32, y1: f32, x2: f32, y2: f32) -> f32 {
+    bloodshot.ease_at(bloodshot.Ease.Bezier { x1: x1, y1: y1, x2: x2, y2: y2 }, ui.clamp01(u))
+}
+
+priv fn recession(t: f32) -> f32 {
+    glide((t - 3.2) / 3.7, 0.50, 0.0, 0.20, 1.0)
+}
+
+priv fn orbit_total(i: f32) -> f32 {
+    let k = ui.clamp01(i / 7.0)
+    0.65 + 3.35 * (1.0 - k) * (1.0 - 0.25 * k)
+}
+
+priv fn orbit_drift(t: f32, i: f32) -> f32 {
+    let u = t / 8.95
+    orbit_total(i) * (0.10 * u + 0.90 * u * u * u)
+}
+
+priv fn orbit_phase(t: f32, i: f32) -> f32 {
+    orbit_drift(t, i) - orbit_drift(8.95, i)
+}
+
+priv fn eye_from(target: bloodshot.V3, h: f32, elev: f32, az: f32) -> bloodshot.V3 {
+    let d = h * 0.55 / 0.24
+    let flat = d * std.f32.cos(elev)
+    target.add(v(flat * std.f32.sin(az), d * std.f32.sin(elev), flat * std.f32.cos(az)))
+}
+
+
+priv fn camera(t: f32) -> bloodshot.Camera3D {
+    let pull = recession(t * 1.20 + 3.2)
+    let rise = glide(t / 3.72, 0.38, 0.08, 0.28, 1.0)
+    let aim = v(0.0, 0.035 * pull, 1.438 * (1.0 - pull))
+    let eye = eye_from(aim, 0.58 + 2.23 * pull, 0.26 + 0.23 * rise, -0.43 + 0.6 * rise)
+    bloodshot.Camera3D.photograph(eye, aim, eye.distance(aim), 0.24, 0.55, 8.6 + 9.0 * pull)
+}
+
+priv fn satellite(t: f32) -> bloodshot.Transform3D {
+    let progress = glide((t - 0.38) / 3.58, 0.27, 0.42, 0.30, 1.0)
+    let a = 1.73 + orbit_phase(8.95 * progress, 0.0)
+    let pos = v(1.37 * std.f32.sin(a), 0.60, 1.37 * std.f32.cos(a))
+    bloodshot.Transform3D.at(pos).scaled(0.162, 0.162, 0.162)
+}
+
+priv fn show(r: Halo, mut s: bloodshot.Scene3D, t: f32, close: f32) {
+    s.begin_shutter(camera(t), camera(close), bloodshot.Trace3D {
+        spp: 16u32, bounces: 4u32, sample_key: .Some(67u64)
+        denoise_passes: 3u32, coverage_filter: 0.68, exposure: 1.15
+        environment: v(0.003, 0.006, 0.019), zenith: v(0.019, 0.040, 0.115), dome_power: 1.0
+    })
+    let blue = bloodshot.Material3D {
+        albedo: v(0.009, 0.064, 0.32), roughness: 0.34, metallic: 0.28
+        grain: .Enamel, texture_strength: 0.30, texture_scale: 24.0
+        clearcoat: 0.56, coat_roughness: 0.21, coat_ior: 1.5
+    }
+    let gold = bloodshot.Material3D {
+        albedo: v(0.95, 0.52, 0.155), metallic: 1.0, roughness: 0.24
+    }
+    let copper = bloodshot.Material3D {
+        albedo: v(0.72, 0.295, 0.068), metallic: 0.91, roughness: 0.31
+    }
+    let light = bloodshot.Material3D {
+        albedo: v(0.98, 0.80, 0.49), metallic: 0.75, roughness: 0.19
+    }
+    let center = bloodshot.Transform3D {}
+    s.instance(r.sphere, center, blue)
+    s.moving_instance(r.sphere, satellite(t), satellite(close), bloodshot.Material3D {
+        albedo: v(0.92, 0.87, 0.76), metallic: 0.21, roughness: 0.34
+        grain: .Enamel, texture_strength: 0.15, texture_scale: 36.0, clearcoat: 0.46, coat_roughness: 0.13
+    })
+    s.instance(r.inner, center, gold)
+    s.instance(r.dial, center, copper)
+    s.instance(r.rim, center, gold)
+    for i in 0..120 {
+        let a = std.f32.PI * i.to_f32() / 60.0
+        let long = i % 5 == 0
+        let radius: f32 = if long { 1.453 } else { 1.495 }
+        let pos = v(radius*std.f32.sin(a), 0.029, radius*std.f32.cos(a))
+        let scale: f32 = if long { 1.0 } else { 0.46 }
+        s.instance(r.tick, bloodshot.Transform3D.at(pos).yaw(a).scaled(0.56 + scale*0.44, 1.0, scale), light)
+    }
+
+    let up = v(0.0, 1.0, 0.0)
+    let origin = v(0.0, 0.0, 0.0)
+    s.area_light(r.card, v(-3.45, 3.15, 2.5), origin, up, 2.26, 3.42, v(210.0, 196.0, 180.0))
+    s.area_light(r.card, v(2.7, 1.65, -2.15), origin, up, 1.0, 3.25, v(75.0, 128.0, 242.0))
+    s.area_light(r.card, v(-1.65, 1.5, -3.41), origin, up, 2.45, 0.80, v(228.0, 160.0, 74.0))
+}
+
+impl bloodshot.Painter for Halo {
+    fn draw(r: Halo, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("Halo", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let t = bloodshot.secs(sample.t_ns)
+            show(r, mut stage.scene3d, t, t + stage.shutter_s)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.05, bloom_threshold: 1.3, bloom_intensity: 0.075
+                bloom_radius_px: 20.0, vignette: 0.23
+            })
+        }
+    }
+}
+
+// All cues share the four-second picture clock. No external samples.
+priv fn effects(wav: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let tr = audio.sfx.Track.new(bloodshot.ms(4000), 48000u32)
+    // Escapement. Each close tick has a softer pawl and a metal rebound.
+    tr.brush(bloodshot.ms(92), 24.0, 5400.0, -0.22, 0.115)
+    tr.strike(bloodshot.ms(100), .Metal, 2532.0, 34.0, 0.95, -0.16, 0.28)
+    tr.strike(bloodshot.ms(108), .Wood, 1238.0, 14.0, 0.94, -0.12, 0.108)
+    tr.strike(bloodshot.ms(133), .Metal, 4104.0, 68.0, 0.85, -0.1, 0.082)
+    tr.brush(bloodshot.ms(592), 28.0, 4750.0, 0.10, 0.109)
+    tr.strike(bloodshot.ms(600), .Metal, 1973.0, 29.0, 0.96, 0.14, 0.285)
+    tr.strike(bloodshot.ms(612), .Wood, 1136.0, 19.0, 0.90, 0.12, 0.14)
+    tr.strike(bloodshot.ms(637), .Metal, 3630.0, 62.0, 0.92, 0.09, 0.094)
+    tr.brush(bloodshot.ms(1095), 21.0, 4730.0, 0.08, 0.075)
+    tr.strike(bloodshot.ms(1100), .Metal, 2470.0, 37.0, 0.97, 0.07, 0.145)
+    tr.strike(bloodshot.ms(1110), .Wood, 1190.0, 16.0, 0.82, 0.05, 0.078)
+    // Camera widening. Let the low body arrive after the first air.
+    tr.sweep(bloodshot.ms(380), 1690.0, 115.0, 430.0, 0.78, -0.26, 0.17, 0.35)
+    tr.sweep(bloodshot.ms(630), 1310.0, 755.0, 148.0, 0.92, 0.26, -0.17, 0.14)
+    tr.sub_lock(bloodshot.ms(1180), 94.0, 43.0, 965.0, 0.18)
+    tr.sweep(bloodshot.ms(1200), 2460.0, 164.0, 52.0, 0.93, 0.10, -0.08, 0.44)
+    // A near pass is bright in the centre and decays off to the right.
+    tr.sweep(bloodshot.ms(1250), 1600.0, 1550.0, 460.0, 1.12, -0.94, 0.94, 0.14)
+    tr.sweep(bloodshot.ms(1610), 865.0, 3600.0, 600.0, 0.73, -0.88, 0.92, 0.074)
+    tr.sweep(bloodshot.ms(1390), 1520.0, 550.0, 104.0, 1.56, -0.96, 0.99, 0.34)
+    tr.sweep(bloodshot.ms(2080), 1500.0, 1170.0, 365.0, 0.91, 0.35, 0.86, 0.052)
+    tr.sub_lock(bloodshot.ms(1980), 84.0, 44.0, 818.0, 0.16)
+    tr.add_early_reflections(0.16)
+    bloodshot.write_wav_i16(wav, tr.master_clean(-21.5, -2.5))?
+}
+
+priv fn film(path: Option<str>) -> bloodshot.Scene<Halo> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let rig = Halo {
+        sphere: g.add(bloodshot.Mesh3D.sphere(1.0, 5))
+        inner: g.add(bloodshot.Mesh3D.ring(1.161, 1.233, 0.048, 0.012, 256))
+        dial: g.add(bloodshot.Mesh3D.ring(1.298, 1.574, 0.050, 0.011, 320))
+        rim: g.add(bloodshot.Mesh3D.ring(1.625, 1.663, 0.039, 0.008, 320))
+        tick: g.add(bloodshot.Mesh3D.slab(v(0.017, 0.011, 0.167), 0.002))
+        card: g.add(bloodshot.Mesh3D.panel())
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Halo")
+    seq.seek(bloodshot.ms(4000))
+    let clips: Vec<bloodshot.AudioClip> = match path {
+        .Some(wav) => {
+            effects(wav)?
+            [bloodshot.AudioClip.single(wav)]
+        }
+        .None => []
+    }
+    bloodshot.Scene<Halo> {
+        title: "Halo", duration_ns: bloodshot.ms(4000), rig: move rig, geometry: move g
+        spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(30u32), ..bloodshot.CanvasSpec.hd1080p60() }
+        tl: seq.compile_timeline()?, audio: clips
+    }
+}
+
+priv fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        if !opts.uses_audio() {
+            return bloodshot.run_scene_cli(film(.None)?, opts)
+        }
+        let tmp_dir = std.sys.temp_dir()
+        let (pid, nonce) = std.sys.Fs.temp_seed("halo")
+        let wav = std.path.join_in(std.path.host_flavor(), tmp_dir, "bloodshot-halo-${pid}-${nonce}.wav")
+        defer { std.sys.Fs.remove(wav) ?? () }
+        bloodshot.run_scene_cli(film(.Some(wav.clone()))?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("Halo: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

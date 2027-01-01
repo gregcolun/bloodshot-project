@@ -1,0 +1,109 @@
+namespace bloodshot.strike
+
+priv fn kick_time(t: f32) -> f32 {
+    if t < 0.52 {
+        0.0
+    } else if t < 1.60 {
+        let s = (t - 0.52) / 1.08
+        0.591 * s - 0.1335 * s * s
+    } else if t < 2.35 {
+        let s = (t - 1.60) / 0.75
+        0.4575 + 0.225 * s + 0.3175 * s * s
+    } else if t < 2.48 {
+        1.0
+    } else if t < 2.85 {
+        0.0
+    } else if t < 4.05 {
+        let s = (t - 2.85) / 1.20
+        0.579 * s - 0.1215 * s * s
+    } else if t < 5.25 {
+        let s = (t - 4.05) / 1.20
+        0.4575 + 0.336 * s + 0.2065 * s * s
+    } else if t < 5.95 {
+        1.0 + 0.18 * (t - 5.25) / 0.70
+    } else {
+        1.18
+    }
+}
+
+/// Replay cuts to the same closeup. Follow from outside the curved path.
+priv fn comparison(t:f32) -> bloodshot.Camera3D {
+    let bent=t>=2.48
+    let u=kick_time(t)
+    let local=if bent {t-2.48} else {t}
+    let kick=if bent {2.85f32} else {0.52f32}
+    let time=t-kick
+    if time<0.172 {
+        let p=ui.clamp01((time+0.4)/0.51)
+        let action=flight(u,bent)
+        let center=action.add(v(-0.099,0.207-0.153*p,0.183-0.195*p))
+        let eye=if bent {v(0.87,0.225,-0.805)} else {v(1.137,0.298,0.457)}
+        let cp=eye.add(v(0.0,0.0,action.z*0.676))
+        return bloodshot.Camera3D.photograph(cp,center,cp.distance(center),0.24,0.394,33.0)
+    }
+    let a=smooth(local,0.0,0.74)
+    let q=smooth(u,0.0,0.41)
+    let c=flight(std.f32.min(u,if bent {1.0575f32} else {0.4575f32}),bent)
+    let offset=v(-0.126-0.032*a-1.12*q,0.039+0.06*a+0.648*q,0.477+0.327*a+1.184*q)
+    let p=c.add(offset)
+    let aim=c.add(v(0.051*q,0.019+0.122*q,-0.123*q))
+    let eye=p
+    let target=aim
+    if bent {
+        let sidestep=smooth(u,0.256,0.575)
+        let past=smooth(u,0.5,1.0)
+        let last=smooth(t,5.46,6.0)
+        eye=eye.add(v(-0.394*sidestep+2.24*past,-0.081*sidestep-0.606*past,0.594*sidestep+2.228*past))
+        target=target.add(v(0.581*past,-0.317*past-0.77*last,0.05*past))
+    } else {
+        let rebound=smooth(t,1.6,2.48)
+        eye=eye.add(v(-1.276*rebound,-0.429*rebound,1.085*rebound))
+        target=target.add(v(0.256*rebound,-0.377*rebound,1.825*rebound))
+    }
+    bloodshot.Camera3D.photograph(eye,target,eye.sub(target).length(),0.24,0.368,59.0-24.0*q)
+}
+priv fn center(t:f32) -> bloodshot.Transform3D {
+    let u=kick_time(t)
+    let bent=t>=2.48
+    let spin=spin_angle(u,bent)
+    bloodshot.Transform3D.at(flight(u,bent)).yaw(spin+0.429).pitch(-0.432-u*2.364).scaled(0.11,0.11,0.11)
+}
+priv fn replay(r:Match,mut s:bloodshot.Scene3D,t:f32,dt:f32) {
+    let u=kick_time(t)
+    let bent=t>=2.48
+    let white=matte(v(0.911,0.931,0.978))
+    let coin=center(t)
+    let end=center(t+dt)
+    let strike=if bent {2.85f32} else {0.52f32}
+    let wind=1.8+1.88*(t-strike)
+    let dive_time=if bent {1.736+(t-2.85)*1.17} else {2.7f32}
+    ground_view(r,mut s,dive_time,true)
+    if t<strike+0.172 {athlete(r,mut s,wind,dt*1.88,0)}
+    athlete(r,mut s,dive_time,dt,2)
+    leather_ball(r,mut s,coin,end)
+    for j in 0..5 {
+        let sec=std.f32.max(0.0,t-1.60)
+        let delta=if j==0 && !bent {0.371*std.f32.sin(12.8*sec)*std.f32.exp(-3.347*sec)} else {0.0f32}
+        let m=at(-0.015+j.to_f32()*0.547,0.0,-9.332).pitch(-delta)
+        s.instance(r.man,m,bloodshot.Material3D {albedo:v(0.966,0.071,0.007),roughness:0.374,clearcoat:0.32})
+        s.instance(r.wallframe,m,matte(v(0.026,0.04,0.071)))
+        s.instance(r.sash,m,white)
+    }
+    let color=if bent {v(0.11,2.91,5.11)} else {v(4.125,0.416,0.038)}
+    let fade=if bent {1.0-smooth(t,4.73,4.946)} else {1.0-smooth(t,1.56,1.69)}
+    if u>0.018 && fade>0.001 && r.dial>0.0 {
+        let head=std.f32.min(u,if bent {1.0575f32} else {0.4575f32})
+        for i in 0..18 {
+            let f=i.to_f32()/18.0
+            let b=head-0.005-0.0648*f
+            if b>0.0 {
+                let l=flight(b,bent)
+                let e=flight(std.f32.max(0.0,b-0.00367),bent)
+                let radius=0.020*(1.0-f)*(1.0-f)*fade
+                if radius<0.00029 { continue }
+                let stem=bloodshot.Transform3D.align_y(l.lerp(e,0.5),e.sub(l)).scaled(radius,l.distance(e)+0.002,radius)
+                s.instance(r.tube,stem,glow(color.mul((1.0-f)*r.dial*fade)))
+            }
+        }
+    }
+}

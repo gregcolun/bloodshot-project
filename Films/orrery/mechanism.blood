@@ -1,0 +1,108 @@
+/// The watch. Each jewel sits on the same axle that later starts its orbit.
+namespace bloodshot.orrery
+
+priv fn studio(r: Timepiece, mut s: bloodshot.Scene3D, t: f32) {
+    let k = bloom(t)
+    let up = v(0.0,1.0,0.0)
+    let center = v(0.0,0.0,0.0)
+    let f = 1.0-0.682*k
+    s.area_light(r.panel,v(-2.9,4.12,2.45),center,up,2.9,3.85,v(159.0,146.0,116.0).mul(f))
+    s.area_light(r.panel,v(3.48,3.26,-1.39),center,up,1.16,3.43,v(103.0,136.0,192.0).mul(1.0-0.69*k))
+    s.area_light(r.panel,v(-1.45,1.94,-3.48),center,up,4.11,0.54,v(136.0,78.0,32.0).mul(f))
+}
+priv fn alloy(base: bloodshot.V3, rough: f32) -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: base, roughness: rough, metallic: 0.94, clearcoat: 0.15 }
+}
+priv fn hand(t: f32, j: u64) -> bloodshot.Transform3D {
+    let a = unlock(t)
+    let lift = a*(0.56+1.16*a)
+    if j==0 { return at(-4.83*a*a,0.139+lift,0.84*a).yaw(0.955-0.005*t+3.45*a).pitch(0.56*a).scaled(1.24,1.0,0.745) }
+    if j==1 { return at(4.8*a*a,0.165+lift,-0.55*a).yaw(-1.046-0.014*t-3.79*a).pitch(0.51*a).scaled(0.84,1.0,1.031) }
+    at(-0.53*a,0.19+lift*2.1,1.57*a).yaw(-2.1-0.31*t-6.18*a).pitch(0.39*a).scaled(1.05,1.0,0.859)
+}
+priv fn seat_angle(j: u64) -> f32 {
+    let offset = [1.0f32,6.0,5.0,3.0,2.0,7.0,4.0,0.0]
+    (offset[j]+0.46)*std.f32.TAU/8.0
+}
+priv fn clockwork(r: Timepiece,mut s: bloodshot.Scene3D,t:f32,dt:f32) {
+    let a = unlock(t)
+    let b = bloom(t)
+    let fall = recession(t)
+    let y = -18.0*fall*fall
+    let case = at(0.0,y,0.0).yaw(-0.39*fall)
+    let gold = alloy(v(0.96,0.536,0.19),0.211)
+    let rose = alloy(v(0.793,0.319,0.119),0.255)
+    let silver = alloy(v(0.79,0.823,0.88),0.17)
+    let edge = alloy(v(0.17,0.223,0.31),0.19)
+    let ivory = bloodshot.Material3D { albedo: v(0.89,0.9,0.87), roughness: 0.25 }
+    if fall<0.92 {
+        s.instance(r.housing,case,edge)
+        s.instance(r.caseback,case.compose(at(0.0,-0.212,0.0)),silver)
+        s.instance(r.crown,case.compose(at(1.495+1.81*a*a,-0.165-7.97*a*a,0.0).rotated_about(v(0.0,0.0,1.0),-1.5707963).yaw(t*0.6+4.4*a)),gold)
+        s.instance(r.dial,case.compose(at(0.0,-0.06,0.0)),bloodshot.Material3D {
+            albedo: v(0.005,0.036,0.091),metallic: 0.52,roughness: 0.34,clearcoat: 0.22
+            grain: .Enamel, texture_scale: 120.0, texture_strength: 0.22
+        })
+        for side in 0..2 {
+            if a>0.73 { continue }
+            let z = side.to_f32()*2.0-1.0
+            for j in 0..7 {
+                let u = j.to_f32()
+                let link = case.compose(at(0.0,-0.263-0.093*u-0.065*u*u-3.5*a*a,z*(1.432+0.321*u+12.5*a*a)).pitch(z*(0.24+0.121*u)))
+                s.instance(r.baton,link.scaled(1.04,0.152,0.316),edge)
+                s.instance(r.baton,link.compose(at(0.0,0.032,0.035)).scaled(0.383,0.142,0.314),gold)
+                for k in 0..2 {
+                    s.instance(r.baton,link.compose(at((k.to_f32()*2.0-1.0)*0.219,0.058,0.0)).scaled(0.044,0.064,0.277),silver)
+                }
+            }
+        }
+        s.instance(r.indices,case.compose(at(0.0,0.16*a,0.0)).yaw(0.51*a),gold)
+        s.instance(r.lume,case.compose(at(0.0,0.16*a,0.0)).yaw(0.51*a),ivory)
+        for i in 0..8 {
+            let f = i.to_f32()
+            let rot = (0.66*t+1.92*b)*(if i%2==0 { 1.0f32 } else { -1.0f32 })
+            let hub = case.compose(polar(seat_angle(i),0.605,0.043+0.058*a))
+            s.instance(r.cog,hub.yaw(rot+f*0.05236).scaled(0.241,0.241,0.241),if i%2==0 { gold } else { rose })
+            s.instance(r.circle,hub.scaled(0.178,0.655,0.178),silver)
+            s.instance(r.pin,hub.scaled(0.066,0.079,0.066),edge)
+            s.instance(r.circle,hub.compose(at(0.0,0.040,0.0)).scaled(0.071,0.387,0.071),gold)
+        }
+        s.instance(r.cog,case.compose(at(0.0,0.041,0.0)).yaw(-0.31*t-4.0*b).scaled(0.363,0.342,0.363),silver)
+        let center=case.compose(at(0.0,0.077,0.0))
+        let spring=balance_angle(t)
+        let basket=center.yaw(spring+3.37*b)
+        let breathe=1.0+0.132*spring
+        s.instance(r.spring,center.yaw(0.51*spring+3.37*b).scaled(breathe,1.0,breathe),alloy(v(0.075,0.296,0.79),0.17))
+        s.instance(r.balance,basket,gold)
+        s.instance(r.mounts,basket,silver)
+        s.instance(r.gems,basket,bloodshot.Material3D {albedo:v(0.67,0.001,0.019),roughness:0.135,metallic:0.23,clearcoat:0.91})
+        s.instance(r.cuts,case,alloy(v(0.018,0.109,0.23),0.195))
+        s.instance(r.bridge,case.compose(at(0.0,0.055*a,0.0)),rose)
+        s.instance(r.screws,case.compose(at(0.0,0.055*a,0.0)),silver)
+        s.instance(r.pin,case.compose(at(0.0,0.068,0.0)).scaled(0.082,0.129,0.082),gold)
+    }
+    let width = 1.0+1.60*a
+    let depth = 1.0-0.922*a
+    let rim = at(0.0,0.016+0.248*a+0.39*std.f32.sin(std.f32.PI*a),0.0).yaw(-1.54*a-0.043*t).scaled(width,depth,width)
+    s.instance(r.bezel,rim,gold)
+    s.instance(r.enamel,rim,alloy(v(0.019,0.056,0.113),0.216))
+    s.instance(r.scales,rim,bloodshot.Material3D { albedo: v(0.0,0.0,0.0),emission: v(1.65,0.976,0.417).mul(0.118+0.882*a) })
+    for k in 0..2 {
+        let d = if k==0 { 1.224f32 } else { 1.333f32 }
+        s.instance(r.wire,rim.compose(at(0.0,0.054,0.0)).scaled(d,1.7,d),silver)
+    }
+    if a<0.998 {
+        for j in 0..3 {
+            let red = bloodshot.Material3D { albedo: v(0.02,0.19,0.84).lerp(v(0.92,0.024,0.004),r.red), metallic: 0.18,clearcoat: 0.29,roughness: 0.204 }
+            s.moving_instance_trs(if j==2 { r.second } else { r.blade },hand(t,j),hand(t+dt,j),if j==2 { red } else if j==0 { gold } else { silver })
+            if j<2 {
+                let strip = at(0.0,0.015,-0.55).scaled(0.023,0.007,0.516)
+                s.moving_instance_trs(r.baton,hand(t,j).compose(strip),hand(t+dt,j).compose(strip),ivory)
+            }
+        }
+    }
+    if b<0.44 {
+        s.instance(r.pin,at(0.0,0.177+0.038*a,0.0).scaled(0.076,0.09,0.076),gold)
+        s.instance(r.sphere,at(0.0,0.222+0.038*a,0.0).scaled(0.046,0.016,0.046),rose)
+    }
+}

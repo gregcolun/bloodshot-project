@@ -1,0 +1,99 @@
+FIRST ANIMATION    /    HALO
+
+Start with an empty folder. These seven prompts take you from a new 3D scene to a four-second movie with stereo effects. All models, movement and effects can be built locally from code. Model replies vary.
+
+On an Apple silicon Mac, open Finder → Documents. Press Shift Command N, name the folder First Animation and press Return.
+
+Get OpenCode Desktop at https://opencode.ai/download. Open the app, start a new session and use the project menu → Add project → Documents → First Animation → Open. Choose Build. Search for DeepSeek V4.1 Flash and check the Free label before selecting it. Free availability and limits can change. If it’s unavailable or your free allowance runs out, pause and check again later.
+
+Copy the text under each numbered heading. Send one message at a time in the same chat. For 3, 4 and 6 copy both paragraphs. Review requests for permission before accepting. Wait for each check, picture or movie before continuing.
+
+1   CHECK THE MAC
+
+Check this Mac for Apple silicon, macOS 15+, Xcode Command Line Tools with C23 #embed support, Git, FFmpeg with libx264 and AAC, and ffprobe. Explain anything missing in plain English. Don’t change anything yet.
+
+
+2   SET UP BLOODSHOT
+
+Explain the downloads and ask before installing. Clone https://github.com/anomalyco/bloodshot.git into a new studio folder. Pin commit b929bef641156b6973037043379338965d271cb4. Never replace existing work. Inside studio read AGENTS.md and skills/bloodshot/SKILL.md. Run ./scripts/bloodshot setup --no-oidn then ./scripts/bloodshot verify copper_relay. Show the result. Stop on errors.
+
+
+3   BUILD THE FIRST PICTURE
+
+Make a 3D product shot called Halo. A glossy sapphire-blue planet floats against deep midnight navy. Three concentric gold rings, fine beveled edges, 120 raised ticks on the wide center band. Make every fifth tick longer. Use soft warm light from upper left, a cool rim from rear right and a narrow gold reflection. Leave space around the rings. No text.
+
+Read the bundled first-film guide and Celadon for syntax. Build original Scene3D geometry in studio/src/examples/studies/halo.blood, namespace bloodshot.halo, four seconds at 30 fps, 1080p. From studio run ./scripts/bloodshot verify halo. Fix the film until all 120 frames pass. Render only frame 0 at 960x540 to target/first.png. Show it to me.
+
+
+4   MOVE THE CAMERA
+
+Keep the materials and lights. Start close enough that the gold ticks look like the edge of a watch. Hold for half a second. In one continuous shot pull back and rise in a shallow arc. Reveal the blue planet, then ease gently to a stop with the entire ring in frame. Keep the foreground gold sharp at the start. No cuts.
+
+Save a copy of the source outside studio. Rebuild and verify halo. Show frames 0, 60 and 119. Render a silent draft from studio using BLOODSHOT_SPP=5 ./target/halo --size 960x540 --scale 1 --render target/pullback.mp4 --backend ffmpeg --no-audio --crf 19.
+
+
+5   ADD THE MOON
+
+Keep the camera path. Add a pearl-white moon about one sixth the planet’s diameter. Let it appear from the left, orbit above the rings, pass across the blue planet at frame 60, then slow down to the right. Keep the surfaces separate. Rebuild, verify and render the same small draft as target/moon.mp4. Show frame 60 as target/middle.png. Preserve the old draft.
+
+
+6   DESIGN THE SOUND
+
+Add original stereo effects to Halo. Keep the picture locked. Two crisp watch ticks at 0.10 and 0.60 seconds, then a softer one at 1.10. As the camera widens, swell a low rush of air. Let a brighter whoosh follow the moon from left to right, crossing center at two seconds. Leave the last quarter second quiet. No music or speech.
+
+Read skills/bloodshot/references/sound.md and Copper Relay. Use audio.sfx.Track at 48000 Hz, metal and wood strikes, panned sweeps and master_clean(-21.5, -2.5). Attach the four-second WAV with AudioClip.single. Rebuild and verify halo. Run ./target/halo --audio-out target/Halo.wav. Mux it onto moon.mp4 as target/listen.mp4 with video stream copy and stereo AAC. Stop for review.
+
+
+7   EXPORT THE FINAL MP4
+
+Keep the approved sound and timing. From studio run BLOODSHOT_SPP=22 ./target/halo --render target/picture.mp4 --backend ffmpeg --size 1920x1080 --scale 1 --no-audio --crf 15 --shutter-deg 115. Mux the approved target/Halo.wav with picture.mp4 into target/Halo.mp4 using FFmpeg stream copy for video and 48 kHz stereo AAC at 256 kbps. Verify 120 frames at 30 fps, four seconds, 1080p and audible stereo. Show me the file location.
+
+
+IF SOMETHING GOES WRONG
+
+Missing software
+Walk me through installing the first missing item from its official source. Show me where to click and how to check that it worked. Wait for me to confirm before going on to the next item.
+
+Build error
+Show me the first error. Compare the failing line with the matching example in this checkout. Fix the new film only, verify halo again and retry the last preview. Don’t change the engine or my other work.
+
+The ring is cropped
+Move the camera back until I can see the entire ring. Keep the planet and the lighting exactly the way they are. Show me that frame again.
+
+The reveal happens too early
+For the first half a second, all I want to see are the gold markings. Keep that last frame exactly as it is. Save a new draft so I can compare them.
+
+The moon appears too soon
+Keep the camera move. Have the moon cross the middle of the planet at two seconds and slow down as it gets to the right. Show me frames 30, 60 and 90 and save a new draft.
+
+
+Sound too loud
+Preserve the picture. Lower only the passing whoosh by 4 dB so the ticks still stand out. Keep the moon sound centered at two seconds. Save a fresh mix and listening preview, then wait.
+
+Missing sound
+Check that the new mix has two channels and a nonzero signal. Use the four-second WAV from step 6. Copy the video track from picture.mp4 and add the WAV as stereo AAC to a new file. Confirm it contains both streams.
+
+
+FIND YOUR FILES
+
+Open Documents → First Animation → studio → target. Select a picture or movie and press Space. The full movie with sound is Halo.mp4. The audio by itself is Halo.wav. The silent picture is picture.mp4. The editable scene is in studio/src/examples/studies/halo.blood. Keep a copy of the source with your exported film.
+
+
+TRY YOUR OWN SHOT
+
+In the same project, start a new film with a different filename. Describe one picture first. Then say what should move, when it should happen, where the camera should finish and how long the shot should last. Here are four starting points. Each is a new design, so results will vary.
+
+Free kick
+Build a six-second scene named curve. Start with a ball, a five-player training wall and a goal on a floodlit pitch. Show me the view from behind the ball. After I approve it, animate a straight kick that hits the wall, then replay the same kick with sidespin so it curls into the upper left corner. Slow down beside the wall so I can compare the paths. Add an instep thump on each strike, a short rubbery impact on the block, a faint spinning hiss on the replay and a net snap on contact.
+
+Watch
+Build a new nine-second scene named dial. Start with a blue mechanical watch, exposed brass gears and a red seconds hand. Show me a macro still. Once approved, lift the hands, open the watch, let the center pin light up like a sun and spread eight planets out along the rings. Pull back to reveal the whole system before the shot ends. Start with a dry escapement tick. Use a separate latch sound on each release, then let the ticking fade into a low swell as the planets open out.
+
+Spacecraft
+Make a new six-second film named crossing. Start behind a small silver spacecraft near a ring of ice. Get the engine and its individual metal flaps clear in one still. Once approved, open the flaps as the engine lights up. Follow the ship as it banks left around a chunk of ice, levels out and climbs above the rings. Time the actuator clicks to each flap, widen the low engine rumble on ignition, then pan the sound of the ice past the camera and let the engine recede.
+
+Football
+Make a new nine-second film named runup. Start with a single fictional adult player in a blue kit, a football and a pitch. Preview two running steps from the side with each planted boot fixed on the turf and the opposite arm swinging forward. Show me the boot and ball at every touch. Once the dribble looks natural, add a defender, a change of direction, a shot, a diving goalkeeper and a net that moves on impact. Work in stages and wait for my approval after each one. Flag any character or motion assets needed before downloading anything. Add quiet stadium ambience, boot scuffs on the planted steps and a stronger ball strike at the shot. Delay the crowd reaction until the ball reaches the net.
+
+Bloodshot setup and supported platforms
+https://github.com/anomalyco/bloodshot/blob/b929bef641156b6973037043379338965d271cb4/docs/setup.md

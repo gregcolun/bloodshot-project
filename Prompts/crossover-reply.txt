@@ -1,0 +1,65 @@
+```blood
+priv fn side(right:bool) -> f32 {
+    if right { return 1.0 }
+    return -1.0
+}
+
+priv fn crossover(k:f32) -> f32 {
+    if k < 3.0 { return 0.61 + (0.37 - 0.61) * smooth(k, 0.0, 3.0) }
+    if k < 6.0 { return 0.37 + (0.50 - 0.37) * smooth(k, 3.0, 6.0) }
+    if k < 9.0 { return 0.50 + (-0.595 - 0.50) * smooth(k, 6.0, 9.0) }
+    if k < 12.0 { return -0.595 + (-0.10 + 0.595) * smooth(k, 9.0, 12.0) }
+    return -0.10
+}
+
+priv fn ground(j:f32, right:bool) -> bloodshot.V3 {
+    let s = side(right)
+    return v(crossover(j) + s * 0.118, 0.094, 0.91 + 0.635 * (12.0 - j) - 0.155)
+}
+
+priv fn touch(j:f32, right:bool) -> bloodshot.V3 {
+    let f = ground(j, right)
+    return v(f.x, 0.110, f.z - 0.316)
+}
+
+priv fn run_hip(k:f32) -> bloodshot.V3 {
+    if k >= 12.0 { return v(-0.10, 0.88, 0.91) }
+    let bounce = -0.018 * std.f32.sin(k * std.f32.TAU)
+    let dip = smooth(k, 6.2, 8.25) * (1.0 - smooth(k, 8.25, 10.8))
+    let settle = smooth(k, 10.8, 12.0)
+    let y = 0.86 + bounce * (1.0 - settle) - 0.065 * dip + 0.02 * settle
+    return v(crossover(k), y, 0.91 + 0.635 * (12.0 - k))
+}
+
+priv fn step_ankle(k:f32, right:bool) -> bloodshot.V3 {
+    let j = 2.0 * std.f32.floor((k - 1.0) * 0.5) + 1.0
+    if right { j = 2.0 * std.f32.floor(k * 0.5) }
+    let p = k - j
+    if p <= 0.41 { return ground(j, right) }
+    let u = (p - 0.41) / 1.59
+    let a = ground(j, right)
+    let b = ground(j + 2.0, right)
+    let h = smooth(u, 0.0, 1.0)
+    let x = a.x + (b.x - a.x) * h
+    let z = a.z + (b.z - a.z) * h
+    let lift = 0.21 * std.f32.sin(std.f32.PI * u) * (1.0 + 0.25 * std.f32.cos(std.f32.PI * u))
+    return v(x, 0.094 + lift, z)
+}
+
+priv fn dribble(k:f32) -> bloodshot.V3 {
+    if k >= 12.0 { return v(0.0, 0.110, 0.439) }
+    let seg = std.f32.floor(k / 3.0)
+    let start = seg * 3.0
+    let u = (k - start) / 3.0
+    let f = u + 0.08 * u * (1.0 - u)
+    let a = touch(start, true)
+    if seg == 1.0 { a = touch(start, false) }
+    if seg == 3.0 { a = touch(start, false) }
+    let b = v(0.0, 0.110, 0.439)
+    if seg == 0.0 { b = touch(3.0, false) }
+    if seg == 1.0 { b = touch(6.0, true) }
+    if seg == 2.0 { b = touch(9.0, false) }
+    let hop = 0.012 * std.f32.sin(std.f32.PI * u * 2.0)
+    return v(a.x + (b.x - a.x) * f, 0.110 + hop * hop, a.z + (b.z - a.z) * f)
+}
+```

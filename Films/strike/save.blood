@@ -1,0 +1,135 @@
+namespace bloodshot.strike
+
+/// Padded keeper glove seen from the pitch, reaching across the frame.
+priv fn finger(mut m:bloodshot.Mesh3D,a:bloodshot.V3,b:bloodshot.V3,w:f32) {
+    wire(mut m,a,b,w)
+    let tip=bloodshot.Mesh3D.sphere(1.0,1)
+    m.push_mesh(tip,bloodshot.Transform3D.at(b).scaled(w,w,w))
+    m.push_mesh(tip,bloodshot.Transform3D.at(a).scaled(w,w,w))
+}
+/// One padded phalanx. The distal end tapers into the finger cap.
+priv fn pad(mut m:bloodshot.Mesh3D,a:bloodshot.V3,b:bloodshot.V3,r:f32) {
+    let length=a.distance(b)
+    let mesh=bloodshot.Mesh3D.lathe([h(0.0,-r*0.71),h(r*0.65,-r*0.56),h(r*0.932,-r*0.21),h(r,0.0),h(r*0.961,length*0.257),h(r*0.917,length*0.791),h(r*0.905,length),h(r*0.693,length+r*0.558),h(r*0.242,length+r*0.841),h(0.0,length+r*0.89)],16)
+    m.push_mesh(mesh,bone(a,b,length))
+}
+priv fn across(x:f32) -> bloodshot.Transform3D {
+    at(x,0.0,0.0).rotated_about(v(0.0,0.0,1.0),1.5707963)
+}
+priv fn palm() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    let padmesh=bloodshot.Mesh3D.lathe([
+        h(0.0,-0.009),h(0.031,-0.008),h(0.033,0.003),h(0.036,0.017),h(0.041,0.032)
+        h(0.045,0.062),h(0.044,0.078),h(0.042,0.086),h(0.031,0.09),h(0.0,0.092)
+    ],36)
+    m.push_mesh(padmesh,across(0.0).scaled(1.0,1.0,0.554))
+    let reach=[0.128f32,0.153,0.164,0.154]
+    let spread=[-0.058f32,-0.024,0.014,0.048]
+    for i in 0..4 {
+        let y=0.021*i.to_f32()-0.0315
+        let w=if i==0 {0.0101f32} else {0.01153f32}
+        let a=v(-0.073,y,0.0)
+        let b=v(-0.048-0.429*reach[i],0.567*y+0.433*spread[i],0.005)
+        let c=v(-reach[i],spread[i],-0.009-0.157*std.f32.abs(y))
+        pad(mut m,a,b,w)
+        pad(mut m,b,c,w*0.943)
+    }
+    pad(mut m,v(-0.021,0.023,-0.004),v(-0.049,0.055,-0.009),0.015)
+    pad(mut m,v(-0.049,0.055,-0.009),v(-0.089,0.072,-0.024),0.0124)
+    m
+}
+priv fn grip() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    let cuff=bloodshot.Mesh3D.lathe([h(0.0,-0.041),h(0.034,-0.041),h(0.038,-0.039),h(0.039,-0.033),h(0.036,-0.006),h(0.037,0.004),h(0.036,0.011),h(0.032,0.012),h(0.0,0.013)],40)
+    m.push_mesh(cuff,across(0.0).scaled(1.0,1.0,0.889))
+    for j in 0..3 {
+        let c=j.to_f32()-1.0
+        wire(mut m,v(-0.038,0.021*c,0.022-0.003*c*c),v(-0.073,0.024*c,0.022-0.003*c*c),0.0022)
+    }
+    m
+}
+priv fn guard() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    for j in 0..2 {
+        let x=0.003-0.037*j.to_f32()
+        let r=0.03751+0.0022*j.to_f32()
+        m.push_mesh(bloodshot.mesh_torus(r,0.00177,40,8),across(-x).scaled(1.0,1.0,0.889))
+    }
+    m.push_beveled_box(v(0.013,0.03,0.003),0.0013,2,at(0.019,0.0,0.033))
+    m
+}
+/// Continuous goalkeeper jersey. The sleeve runs from inside the deltoid into the wrist wrap.
+pub struct Sleeve {
+    priv upper:bloodshot.Transform3D
+    priv lower:bloodshot.Transform3D
+    priv anchor:bloodshot.V3
+    priv hand:bloodshot.Transform3D
+}
+priv fn keeper_chain(t:f32,right:bool) -> Sleeve {
+    Sleeve {
+        upper:upper_body(t,2,3,right)
+        lower:upper_body(t,2,4,right)
+        anchor:trunk(t,2).point(v(0.104*side(right),0.433,0.0))
+        hand:upper_body(t,2,5,right)
+    }
+}
+priv fn line_point(arm:Sleeve,q:f32) -> bloodshot.V3 {
+    let shoulder=arm.upper.origin
+    let elbow=arm.lower.origin
+    let wrist=arm.hand.origin
+    if q<0.0 {return shoulder.lerp(arm.anchor,ui.clamp01(-q/0.11))}
+    let flex=smooth(q,0.224,0.376)
+    shoulder.lerp(elbow,q/0.303).lerp(elbow.lerp(wrist,(q-0.303)/0.261),flex)
+}
+priv fn cloth(arm:Sleeve,i:u64,j:u64) -> bloodshot.PatchVertex {
+    let q=(i.to_f32()/42.0)*0.688-0.108
+    let a=std.f32.TAU*j.to_f32()/24.0
+    let start=line_point(arm,q)
+    let dir=line_point(arm,q+0.041).sub(line_point(arm,q-0.041)).unit()
+    let x=dir.cross(arm.upper.z).unit()
+    let z=x.cross(dir)
+    let n=x.mul(std.f32.cos(a)).add(z.mul(std.f32.sin(a)))
+    let shoulder=0.081-0.019*smooth(q,0.026,0.145)
+    let upper=shoulder-0.014*smooth(q,0.158,0.291)
+    let elbow=0.045+0.006*smooth(q,0.304,0.37)-0.021*smooth(q,0.379,0.536)
+    let ridge=0.0019*std.f32.sin(124.0*q+1.32*std.f32.sin(2.0*a))+0.001*std.f32.sin(191.0*q+3.0*a)
+    let r=upper+(elbow-upper)*smooth(q,0.254,0.337)+ridge*smooth(q,0.123,0.218)
+    let radius=r*(0.19+0.81*smooth(q,-0.112,-0.001))*(1.0-0.93*smooth(q,0.536,0.579))
+    bloodshot.PatchVertex {point:start.add(n.mul(radius)),normal:n}
+}
+pub struct Wrap {
+    priv a:Sleeve
+    priv b:Sleeve
+}
+impl bloodshot.PatchSource for Wrap {
+    fn sample_vertex(source:Wrap,index:u64,t_ns:u64) -> bloodshot.PatchVertex {
+        if t_ns==0 {return cloth(source.a,index/24,index%24)}
+        cloth(source.b,index/24,index%24)
+    }
+}
+priv fn jersey_arm(right:bool) -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    let arm=keeper_chain(4.42,right)
+    for i in 0..43 {
+        for j in 0..24 {
+            let p=cloth(arm,i,j)
+            m.vertex(p.point,p.normal,j.to_f32()/24.0,i.to_f32()/42.0)
+            if i>0 {
+                let a=(i-1)*24+j
+                let b=(i-1)*24+(j+1)%24
+                m.triangle(a,a+24,b)
+                m.triangle(a+24,b+24,b)
+            }
+        }
+    }
+    m
+}
+priv fn dressed_arm(r:Match,mut s:bloodshot.Scene3D,t:f32,dt:f32,right:bool,jersey:bloodshot.Material3D) {
+    let pair=Wrap {a:keeper_chain(t,right),b:keeper_chain(t+dt,right)}
+    let shutter=bloodshot.DynamicShutterSpec {open_ns:0,close_ns:1}
+    if right {
+        s.dynamic_shutter_instance(r.rightarm,pair,shutter,jersey)
+    } else {
+        s.dynamic_shutter_instance(r.leftarm,pair,shutter,jersey)
+    }
+}

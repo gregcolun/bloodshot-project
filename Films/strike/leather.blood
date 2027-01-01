@@ -1,0 +1,91 @@
+namespace bloodshot.strike
+
+priv fn points() -> Vec<bloodshot.V3> {
+    let faces: Vec<bloodshot.V3> = []
+    faces.push(v(0.0,1.0,0.0))
+    faces.push(v(0.0,-1.0,0.0))
+    for k in 0..10 {
+        let a=std.f32.TAU*k.to_f32()/10.0
+        let y=if k%2==0 {0.4472136f32} else {-0.4472136f32}
+        faces.push(v(0.8944272*std.f32.cos(a),y,0.8944272*std.f32.sin(a)))
+    }
+    faces
+}
+
+/// Curved match-ball panels by DeepSeek V4.1 Flash, with corrected normals and seams.
+priv fn panel(mut m: bloodshot.Mesh3D, tips: [bloodshot.V3], c: bloodshot.V3) {
+    let n = tips.len()
+    let flip = tips[0].sub(c).cross(tips[1].sub(c)).dot(c) < 0.0
+    let o: Vec<bloodshot.V3> = []
+    for k in 0..n { o.push(tips[if flip { n - 1 - k } else { k }]) }
+    let base = m.positions.len()
+    let nseg = n * 9
+    m.vertex(c, c, 0.0, 0.0)
+    for i in 1..18 {
+        let t = if i <= 10 { i.to_f32() * 0.094 } else { 0.97 + (i - 11).to_f32() * 0.005 }
+        let q = std.f32.max(0.0, (t - 0.97) / 0.03)
+        let rad = 0.997 + 0.003 * (1.0 - t * t) - 0.019 * (1.0 - std.f32.sqrt(std.f32.max(0.0, 1.0 - q * q)))
+        for a in 0..nseg {
+            let b = o[a / 9].lerp(o[(a / 9 + 1) % n], (a % 9).to_f32() / 9.0).unit().lerp(c, 0.012).unit()
+            let d = c.lerp(b, t).unit()
+            let g = b.sub(c)
+            let td = g.sub(d.mul(g.dot(d))).unit()
+            let sr = q / std.f32.sqrt(std.f32.max(0.0004, 1.0 - q * q))
+            if sr > 6.0 { sr = 6.0 }
+            let nr = d.add(td.mul(0.019 * sr / (0.03 * rad))).unit()
+            m.vertex(d.mul(rad), nr, 0.0, 0.0)
+        }
+    }
+    for a in 0..nseg { m.triangle(base, base + 1 + a, base + 1 + (a + 1) % nseg) }
+    for i in 1..17 {
+        for a in 0..nseg {
+            let w = base + 1 + (i - 1) * nseg
+            let u = w + nseg
+            let next = (a + 1) % nseg
+            m.triangle(w + a, u + a, u + next)
+            m.triangle(w + a, u + next, w + next)
+        } }
+}
+
+priv fn match_ball(kind: u64) -> bloodshot.Mesh3D {
+    let p = points()
+    let m = bloodshot.Mesh3D {}
+    if kind == 0 {
+        for i in 0..12 {
+            for j in (i + 1)..12 {
+                if p[i].dot(p[j]) > 0.4 {
+                    for k in (j + 1)..12 {
+                        if p[i].dot(p[k]) > 0.4 && p[j].dot(p[k]) > 0.4 {
+                            let t: Vec<bloodshot.V3> = []
+                            t.push(p[i].mul(2.0).add(p[j]).unit())
+                            t.push(p[i].add(p[j].mul(2.0)).unit())
+                            t.push(p[j].mul(2.0).add(p[k]).unit())
+                            t.push(p[j].add(p[k].mul(2.0)).unit())
+                            t.push(p[k].mul(2.0).add(p[i]).unit())
+                            t.push(p[k].add(p[i].mul(2.0)).unit())
+                            panel(mut m, t, p[i].add(p[j]).add(p[k]).unit())
+                        } } } } } } else if kind == 1 {
+        for i in 0..12 {
+            let raw: Vec<bloodshot.V3> = []
+            for j in 0..12 { if j != i && p[i].dot(p[j]) > 0.4 { raw.push(p[i].mul(2.0).add(p[j]).unit()) } }
+            let t5: Vec<bloodshot.V3> = []
+            t5.push(raw[0])
+            while t5.len() < 5 {
+                let prev = t5[t5.len() - 1]
+                let best = 0u64
+                let bd = -2.0f32
+                for q in 0..raw.len() {
+                    let old = false
+                    for u in 0..t5.len() { if raw[q].sub(t5[u]).length() < 0.001 { old = true } }
+                    if !old && prev.dot(raw[q]) > bd {
+                        bd = prev.dot(raw[q])
+                        best = q
+                    }
+                }
+                t5.push(raw[best])
+            }
+            panel(mut m, t5, p[i])
+        }
+    }
+    return m
+}

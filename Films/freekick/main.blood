@@ -1,0 +1,5 @@
+/// Shares the striker, stadium and facial performance with Strike. Fitted match kit, smaller padded gloves and shared sleeve rig.
+namespace bloodshot.freekick
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {bloodshot.strike.start(true)}
+}

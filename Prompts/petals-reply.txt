@@ -1,0 +1,23 @@
+```blood
+priv fn feather() -> bloodshot.Mesh3D {
+    let mut m = bloodshot.Mesh3D {}
+    m.push_beveled_box(v(0.051, 0.137, 0.011), 0.0015, 2, at(0.0, 0.0685, 0.0))
+    m.push_beveled_box(v(0.007, 0.121, 0.007), 0.001, 2, at(-0.017, 0.071, -0.009))
+    m.push_beveled_box(v(0.007, 0.121, 0.007), 0.001, 2, at(0.0, 0.071, -0.009))
+    m.push_beveled_box(v(0.007, 0.121, 0.007), 0.001, 2, at(0.017, 0.071, -0.009))
+    m.push_beveled_box(v(0.045, 0.006, 0.006), 0.001, 2, at(0.0, 0.032, -0.009))
+    m.push_beveled_box(v(0.045, 0.006, 0.006), 0.001, 2, at(0.0, 0.108, -0.009))
+    m.push_mesh(bloodshot.Mesh3D.cylinder(0.006, 0.057, 56, true), at(0.0, 0.0, 0.0).rotated_about(v(0.0, 0.0, 1.0), std.f32.PI * 0.5))
+    m
+}
+priv fn petal_mount(t:f32, i:u64) -> bloodshot.Transform3D {
+    let a = std.f32.TAU * i.to_f32() / 20.0
+    let lag = 0.035 * i.to_f32() / 20.0
+    let ignite = smooth(t, 0.55 + lag, 1.05 + lag)
+    let miss = smooth(t, 2.78 + lag, 2.95 + lag) - smooth(t, 2.95 + lag, 3.14 + lag)
+    let flare = smooth(t, 3.26 + lag, 3.72 + lag)
+    let osc = 0.006 * std.f32.sin(t * 9.0 + a * 3.0)
+    let angle = 0.05 + 0.21 * ignite - 0.41 * flare - 0.16 * miss + osc
+    polar(a, 0.156, 0.139).pitch(angle)
+}
+```

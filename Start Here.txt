@@ -1,0 +1,28 @@
+BLOODSHOT     /     GET STARTED
+
+MAKE A NEW SCENE
+
+Open First-Animation.txt for seven prompts that take you from an empty folder to an MP4 of a ringed planet with stereo sound. You can keep that file open in a text editor. Make a separate empty folder for the new scene. You don’t need to install any of the four example projects to use those prompts.
+
+If you want to compare your result with a working version, see Reference/halo.blood. Reference/README.md explains how to build it without overwriting your own work.
+
+
+EXPLORE THE FOUR PROJECTS
+
+The full download includes four MP4s with stereo sound. The smaller code-only download omits them. For local rendering, use an Apple silicon Mac with macOS 15 or later. README.md includes the complete setup commands and asset credits.
+
+To set up with help, open this entire Director-Sources folder in OpenCode Desktop. Select Build. Choose a DeepSeek option labeled Free if available. Check the price before sending anything. Send the two messages below separately.
+
+1   CHECK THIS PROJECT
+
+Read README.md. Check that the Films, Players and Prompts folders are present. Check this Mac for Apple silicon, macOS 15 or later, current Xcode Command Line Tools with C23 #embed support, Git, Node.js, npm, FFmpeg and ffprobe. Explain what’s missing. Don’t change anything yet.
+
+2   BUILD THE PROJECTS
+
+Follow “Restore the portable project on another Mac” in README.md. Explain the downloads and ask before installing anything. Build the player asset, use the specified Bloodshot revision, install the scenes and verify all four. Stop after node desk/check.mjs. Show me the four verification results. If anything fails, show me the first error and the step that failed. Don’t launch the server or render yet.
+
+3   OPEN RENDER DESK
+
+Double-click Render Desk.command in Finder. Leave the Terminal window open. Choose a project and a frame. Choose Frame and Draft and click Render frame. Check the newest picture under Exports. When ready, choose Video and Final. Include sound effects uses the corresponding original movie if present. Click Render video. Files are saved in Exports.
+
+For the original examples and matching functions, see Prompts/README.md. Make changes in the active copy under bloodshot/src/examples/studies/. Keep Films as a backup.

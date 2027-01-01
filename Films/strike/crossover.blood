@@ -1,0 +1,82 @@
+namespace bloodshot.strike
+
+/// Dribbling beats and touch order from DeepSeek. The captured running stride drives all
+/// four limbs, while each stance is solved in pitch space to prevent skating on the cut.
+priv fn side(right:bool) -> f32 {
+    if right { return 1.0 }
+    return -1.0
+}
+priv fn crossover(k:f32) -> f32 {
+    0.42+0.17*smooth(k,-0.3,1.88)-0.316*smooth(k,1.88,4.22)+0.307*smooth(k,4.22,5.97)-1.247*smooth(k,5.97,8.98)+0.567*smooth(k,8.98,12.0)
+}
+priv fn downfield(k:f32) -> f32 {
+    0.91+1.137*(12.0-k)-0.534*(1.0-smooth(k,4.6,8.4))-0.386*(1.0-smooth(k,10.053,12.0))
+}
+priv fn stance(k:f32,right:bool) -> f32 {
+    let f=k-(if right {0.0f32} else {1.0f32})
+    f-2.0*std.f32.floor(0.5*f)
+}
+priv fn run_hip(k:f32) -> bloodshot.V3 {
+    if k>=12.0 {return v(-0.1,0.88,0.91)}
+    let c=gait(k,0)
+    let dip=smooth(k,4.72,6.285)-smooth(k,6.285,8.324)
+    let cut=smooth(k,5.21,6.87)-smooth(k,6.87,8.25)
+    let settle=smooth(k,11.0,12.0)
+    let y=c.y-0.014-0.068*dip-0.039*cut
+    let x=crossover(k)+c.x*1.51*(1.0-settle)
+    v(x,y+(0.88-y)*settle,downfield(k))
+}
+priv fn ground(j:f32,right:bool) -> bloodshot.V3 {
+    let outside=if j>5.95 && j<6.05 {0.166f32} else {0.0f32}
+    let break_left=if j>6.95 && j<7.05 {-0.114f32} else {0.0f32}
+    let ease=if j>=11.96 {0.106f32} else {0.0f32}
+    v(crossover(j)+side(right)*0.066+outside+break_left+ease*0.32,0.094,downfield(j)-0.261+ease)
+}
+priv fn pitch_step(k:f32,right:bool) -> f32 {
+    let angles=gait(k,4)
+    let p=stance(k,right)
+    let b=if right {angles.x} else {angles.y}
+    let push=smooth(p,0.389,0.656)*(1.0-smooth(p,1.79,1.945))
+    std.f32.max(-1.765,b)*push
+}
+priv fn boot_heading(k:f32,right:bool) -> f32 {
+    let aim=0.362*(smooth(k,5.44,6.056)-smooth(k,6.59,7.984))-0.22*(smooth(k,8.74,9.036)-smooth(k,9.64,11.89))
+    aim-0.046*side(right)
+}
+priv fn step_ankle(k:f32,right:bool) -> bloodshot.V3 {
+    let p=stance(k,right)
+    let j=k-p
+    let track=gait(k,if right {2u64} else {3u64})
+    let a=ground(j,right)
+    let b=ground(j+2.0,right)
+    let base=run_hip(k)
+    let heading=crossover(k+0.31)-crossover(k-0.31)
+    let swing=v(base.x+track.x*1.139-0.73*track.z*heading,track.y+0.009,base.z+track.z*0.93)
+    let launch=smooth(p,0.432,0.874)
+    let land=smooth(p,1.455,1.987)
+    let planted=v(a.x,a.y,a.z-0.051*smooth(p,0.0,0.133))
+    let q=planted.lerp(swing,launch).lerp(b,land)
+    let delivery=1.126*(2.0-p)*smooth(p,1.373,1.886)
+    let bend=pitch_step(k,right)
+    let floor=std.f32.max(0.094,0.078*std.f32.cos(bend)-0.208*std.f32.sin(bend))
+    let recover=smooth(p,0.349,0.635)*(1.0-smooth(p,1.79,2.0))
+    let y=0.094+(swing.y-0.094)*recover
+    let rise=0.028*smooth(p,1.747,1.985)+0.028*(1.0-smooth(p,0.0,0.152))
+    v(q.x,std.f32.max(floor,y+rise),q.z+delivery)
+}
+priv fn touch(j:f32,right:bool) -> bloodshot.V3 {
+    let foot=ground(j,right)
+    let ang=boot_heading(j,right)
+    v(foot.x-0.315*std.f32.sin(ang),0.11,foot.z-0.315*std.f32.cos(ang))
+}
+priv fn dribble(k:f32) -> bloodshot.V3 {
+    if k>=12.0 {return v(0.0,0.110,0.439)}
+    let seg=std.f32.floor(k/3.0)
+    let start=seg*3.0
+    let u=(k-start)/3.0
+    let f=u+0.231*u*(1.0-u)
+    let a=touch(start,seg==0.0 || seg==2.0)
+    let b=if seg>=3.0 {v(0.0,0.110,0.439)} else {touch(start+3.0,seg==1.0)}
+    let hop=std.f32.abs(std.f32.sin(std.f32.PI*u*2.0))*0.044*(1.0-u)
+    v(a.x+(b.x-a.x)*f,0.110+hop,a.z+(b.z-a.z)*f)
+}

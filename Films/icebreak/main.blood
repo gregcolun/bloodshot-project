@@ -1,0 +1,106 @@
+/// Icebreak | An original Bloodshot short.
+namespace bloodshot.icebreak
+
+priv fn v(x: f32,y: f32,z: f32) -> bloodshot.V3 { bloodshot.v3(x,y,z) }
+priv fn at(x: f32,y: f32,z: f32) -> bloodshot.Transform3D { bloodshot.Transform3D.at(v(x,y,z)) }
+priv fn smooth(t: f32,lo: f32,hi: f32) -> f32 {
+    let u = ui.clamp01((t-lo)/(hi-lo))
+    u*u*(3.0-2.0*u)
+}
+priv fn matte(c: bloodshot.V3) -> bloodshot.Material3D { bloodshot.Material3D { albedo: c, roughness: 0.57 } }
+priv fn glow(c: bloodshot.V3) -> bloodshot.Material3D { bloodshot.Material3D { albedo: v(0.0,0.0,0.0),emission: c } }
+priv fn wire(mut m: bloodshot.Mesh3D,a: bloodshot.V3,b: bloodshot.V3,w: f32) {
+    m.push_tube(a,b,bloodshot.TubeOptions {r0:w,r1:w,cap:true,segments:10})
+}
+pub struct Skiff {
+    priv flap: bloodshot.MeshId
+    priv liners: bloodshot.MeshId
+    priv lamps: bloodshot.MeshId
+    priv dark: bloodshot.MeshId
+    priv gold: bloodshot.MeshId
+    priv trace: bloodshot.MeshId
+    priv shard: bloodshot.MeshId
+    priv dust: bloodshot.MeshId
+    priv panel: bloodshot.MeshId
+    priv ball: bloodshot.MeshId
+    priv box: bloodshot.MeshId
+    priv tube: bloodshot.MeshId
+    priv dial: f32
+    priv hull: bloodshot.MeshId
+    priv wings: bloodshot.MeshId
+    priv trim: bloodshot.MeshId
+    priv gunmetal: bloodshot.MeshId
+    priv bell: bloodshot.MeshId
+    priv jet: bloodshot.MeshId
+    priv sky: bloodshot.MeshId
+    priv glitter: bloodshot.MeshId
+    priv ice: bloodshot.MeshId
+    priv rubble: bloodshot.MeshId
+    priv hero: bloodshot.MeshId
+    priv rings: bloodshot.MeshId
+    priv gaps: bloodshot.MeshId
+    priv saturn: bloodshot.Map3D
+}
+impl bloodshot.Painter for Skiff {
+    fn draw(r: Skiff,sample: bloodshot.Sample,mut stage: bloodshot.Stage,mut view: ui.View<bloodshot.PreviewMsg>) {
+        view.stack("Icebreak",ui.Box {w: ui.Sizing.Fill,h: ui.Sizing.Fill}) { mut _v =>
+            let t = bloodshot.secs(sample.t_ns)
+            let dt = stage.shutter_s
+            stage.scene3d.begin_shutter(chase(t),chase(t+dt),bloodshot.Trace3D {
+                spp: 20u32,bounces: 2u32,sample_key: .Some(718u64), denoise_passes: 3u32
+                firefly_limit:4.2,coverage_filter: 0.863, exposure:0.973, environment:v(0.004,0.008,0.016),zenith:v(0.009,0.022,0.045),dome_power:3.4
+            })
+            rush(r,mut stage.scene3d,t,dt)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade { log_contrast:1.091,bloom_threshold:1.09,bloom_intensity:0.167,bloom_radius_px:40.0,vignette:0.295 })
+        }
+    }
+}
+priv fn film(value: f32) -> bloodshot.Scene<Skiff> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let rig = Skiff {
+        flap:g.add(feather())
+        liners:g.add(compressor(1))
+        lamps:g.add(compressor(2))
+        dark:g.add(plating(0))
+        gold:g.add(plating(1))
+        trace:g.add(plating(2))
+        shard:g.add(berg(1))
+        dust:g.add(belt(477.8,2600))
+        panel: g.add(bloodshot.Mesh3D.panel()),ball: g.add(bloodshot.Mesh3D.sphere(1.0,4))
+        box: g.add(bloodshot.Mesh3D.slab_segs(v(1.0,1.0,1.0),0.096,2))
+        tube: g.add(bloodshot.Mesh3D.cylinder(1.0,1.0,16,true)),dial: value
+        hull: g.add(bodywork()),wings: g.add(foils()),trim: g.add(livery()),gunmetal: g.add(trailing())
+        bell: g.add(compressor(0)),jet: g.add(exhaust()),sky:g.add(firmament(12.13,9500,0.016))
+        glitter:g.add(firmament(39.0,2270,0.03)),ice:g.add(belt(0.29,1750)),rubble:g.add(belt(18.91,990))
+        hero:g.add(berg(5)),rings:g.add(ringlets(0)),gaps:g.add(ringlets(1)),saturn:planet_skin(mut g,1)?
+    }
+    let seq = bloodshot.Seq.new()
+    seq.seek(bloodshot.ms(0))
+    let _ = seq.beat("Approach")
+    seq.seek(bloodshot.ms(1440))
+    let _ = seq.beat("Bank")
+    seq.seek(bloodshot.ms(2900))
+    let _ = seq.beat("Clearance")
+    seq.seek(bloodshot.ms(3800))
+    let _ = seq.beat("Climb")
+    seq.seek(bloodshot.ms(5600))
+    bloodshot.Scene<Skiff> {
+        title:"Icebreak",duration_ns:bloodshot.ms(5600),rig:move rig, geometry:move g
+        spec:bloodshot.CanvasSpec {fps:bloodshot.Fps(30u32),..bloodshot.CanvasSpec.hd1080p60()}
+        tl:seq.compile_timeline()?,audio:[]
+    }
+}
+priv fn control(mut p: bloodshot.FilmParams) -> Result<f32,bloodshot.Error> {
+    try {
+        let x = p.float(bloodshot.FloatParam {name:"thrusters",domain:.Look,initial:1.0,min:0.0,max:1.0,help:"Brightness of the engine plumes."})?
+        .Ok(x.to_f32())
+    } catch { e => .Err(e) }
+}
+priv fn build(value: f32) -> Result<bloodshot.Scene<Skiff>,bloodshot.Error> {
+    try { .Ok(film(value)?) } catch { e => .Err(e) }
+}
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        bloodshot.run_parametric_cli(std.os.args(),control,build)
+    }
+}

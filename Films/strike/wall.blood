@@ -1,0 +1,43 @@
+namespace bloodshot.strike
+
+/// Free-kick training mannequins with a flexible upright, shoulder plate and metal base.
+priv fn dummy() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    let board=bloodshot.Mesh3D.extrude_polygon([
+        bloodshot.pt2(-0.136,0.936),bloodshot.pt2(-0.253,1.386),bloodshot.pt2(-0.204,1.485)
+        bloodshot.pt2(-0.089,1.522),bloodshot.pt2(-0.08,1.641),bloodshot.pt2(0.08,1.641)
+        bloodshot.pt2(0.089,1.522),bloodshot.pt2(0.204,1.485),bloodshot.pt2(0.253,1.386)
+        bloodshot.pt2(0.136,0.936)
+    ],[],bloodshot.ExtrudeOptions {depth:0.066,bevel:0.018,bevel_segments:2})
+    m.push_mesh(board,at(0.0,0.0,0.0))
+    m.push_mesh(bloodshot.Mesh3D.sphere(1.0,2),at(0.0,1.679,0.0).scaled(0.136,0.163,0.078))
+    for i in 0..2 {
+        let x=i.to_f32()*2.0-1.0
+        wire(mut m,v(0.238*x,1.41,0.0),v(0.203*x,0.876,0.0),0.024)
+        wire(mut m,v(0.203*x,0.876,0.0),v(0.166*x,0.119,0.0),0.025)
+    }
+    m
+}
+priv fn rails_dummy() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    m.push_beveled_box(v(0.514,0.12,0.472),0.044,2,at(0.0,0.064,0.0))
+    for j in 0..3 {
+        let y=j.to_f32()*0.281+0.247
+        wire(mut m,v(-0.191,y,0.0),v(0.191,y,0.0),0.022)
+    }
+    for i in 0..4 {
+        let x=i.to_f32()*0.074-0.111
+        wire(mut m,v(x,0.094,0.0),v(x,1.118,0.0),0.012)
+    }
+    m.push_beveled_box(v(0.341,0.082,0.091),0.012,2,at(0.0,1.007,0.0))
+    m
+}
+priv fn sash() -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    for j in 0..2 {
+        let x=2.0*j.to_f32()-1.0
+        m.push_beveled_box(v(0.21,0.042,0.01),0.003,1,at(0.094*x,1.35,0.034).rotated_about(v(0.0,0.0,1.0),x*0.469))
+        m.push_beveled_box(v(0.163,0.017,0.01),0.003,1,at(0.073*x,1.291,0.034).rotated_about(v(0.0,0.0,1.0),x*0.469))
+    }
+    m
+}

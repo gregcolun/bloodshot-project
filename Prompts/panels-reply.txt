@@ -1,0 +1,78 @@
+```blood
+priv fn panel(mut m: bloodshot.Mesh3D, tips: [bloodshot.V3], c: bloodshot.V3) {
+    let n = tips.len()
+    let flip = tips[0].sub(c).cross(tips[1].sub(c)).dot(c) < 0.0
+    let o: Vec<bloodshot.V3> = []
+    for k in 0..n { o.push(tips[if flip { n - 1 - k } else { k }]) }
+    let base = m.positions.len()
+    let A = n * 9
+    m.vertex(c, c, 0.0, 0.0)
+    for i in 1..18 {
+        let t = if i <= 10 { i.to_f32() * 0.094 } else { 0.97 + (i - 11).to_f32() * 0.005 }
+        let q = std.f32.max(0.0, (t - 0.97) / 0.03)
+        let rad = 0.997 + 0.003 * (1.0 - t * t) - 0.019 * (1.0 - std.f32.sqrt(std.f32.max(0.0, 1.0 - q * q)))
+        for a in 0..A {
+            let b = o[a / 9].lerp(o[(a / 9 + 1) % n], (a % 9).to_f32() / 9.0).unit().lerp(c, 0.006).unit()
+            let d = c.lerp(b, t).unit()
+            let g = b.sub(c)
+            let td = g.sub(d.mul(g.dot(d))).unit()
+            let sr = q / std.f32.sqrt(std.f32.max(0.0004, 1.0 - q * q))
+            if sr > 6.0 { sr = 6.0 }
+            let nr = d.sub(td.mul(0.019 * sr / (0.03 * rad))).unit()
+            m.vertex(d.mul(rad), nr, 0.0, 0.0)
+        }
+    }
+    for a in 0..A { m.triangle(base, base + 1 + a, base + 1 + (a + 1) % A) }
+    for i in 1..17 {
+        for a in 0..A {
+            let w = base + 1 + (i - 1) * A
+            let u = w + A
+            let v = (a + 1) % A
+            m.triangle(w + a, u + a, u + v)
+            m.triangle(w + a, u + v, w + v)
+        } } }
+}
+
+priv fn match_ball(kind: u64) -> bloodshot.Mesh3D {
+    let p = points()
+    let m = bloodshot.Mesh3D {}
+    if kind == 0 {
+        for i in 0..12 {
+            for j in i + 1..12 {
+                if p[i].dot(p[j]) > 0.4 {
+                    for k in j + 1..12 {
+                        if p[i].dot(p[k]) > 0.4 && p[j].dot(p[k]) > 0.4 {
+                            let t: Vec<bloodshot.V3> = []
+                            t.push(p[i].mul(2.0).add(p[j]).unit())
+                            t.push(p[i].add(p[j].mul(2.0)).unit())
+                            t.push(p[j].mul(2.0).add(p[k]).unit())
+                            t.push(p[j].add(p[k].mul(2.0)).unit())
+                            t.push(p[k].mul(2.0).add(p[i]).unit())
+                            t.push(p[k].add(p[i].mul(2.0)).unit())
+                            panel(mut m, t, p[i].add(p[j]).add(p[k]).unit())
+                        } } } } } } else if kind == 1 {
+        for i in 0..12 {
+            let raw: Vec<bloodshot.V3> = []
+            for j in 0..12 { if j != i && p[i].dot(p[j]) > 0.4 { raw.push(p[i].mul(2.0).add(p[j]).unit()) } }
+            let t5: Vec<bloodshot.V3> = []
+            t5.push(raw[0])
+            while t5.len() < 5 {
+                let prev = t5[t5.len() - 1]
+                let best = 0
+                let bd = -2.0
+                for q in 0..raw.len() {
+                    let old = false
+                    for u in 0..t5.len() { if raw[q].sub(t5[u]).length() < 0.001 { old = true } }
+                    if old == false && prev.dot(raw[q]) > bd {
+                        bd = prev.dot(raw[q])
+                        best = q
+                    }
+                }
+                t5.push(raw[best])
+            }
+            panel(mut m, t5, p[i])
+        }
+    }
+    return m
+}
+```

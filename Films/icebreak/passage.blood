@@ -1,0 +1,112 @@
+/// Ice lane under a tilted system of rings. All positions in ship lengths.
+namespace bloodshot.icebreak
+
+priv fn berg(level:u32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D.icosphere(1.0,level)
+    let noise = bloodshot.Noise {seed:177u32}
+    for a in mut m.positions {
+        let w = 1.0+0.64*noise.fbm3(a.x*2.2+3.81,a.y*2.4,a.z*2.32,4u32)
+        let b=noise.fbm3(7.3*a.x,6.11*a.y,8.23*a.z+0.72,4u32)
+        let crack=std.f32.abs(noise.fbm3(a.x*4.6,a.y*4.6,a.z*4.6,3u32))
+        let ridges=std.f32.min(1.0,crack*9.1)
+        a=a.mul(0.607*w+0.279+0.137*b+0.066*ridges)
+    }
+    m.creased_normals(47.0)
+}
+priv fn rand(x:f32) -> f32 {
+    let q = std.f32.sin(x*12.13+103.7)*16311.268
+    q - std.f32.floor(q)
+}
+priv fn belt(seed:f32,count:u64) -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    let shape = berg(if seed>100.0 {0u32} else {1u32})
+    for j in 0..count {
+        let k=j.to_f32()+seed
+        let x=(rand(k)-0.5)*93.0
+        let z=8.0-rand(k+7.5)*121.0
+        let a=rand(k+12.71)
+        let inpath = x> -6.45 && x<2.5
+        let size=if seed>100.0 { 0.012+rand(k-0.31)*0.059 } else {0.043+(if inpath {0.234f32} else {1.024f32})*a*a*a}
+        let y=if seed>100.0 {(rand(k+0.1)-0.446)*4.3} else {(rand(k+13.72)-0.57)*(if inpath {0.57f32} else {1.96f32})}
+        m.push_mesh(shape,at(x,y,z).pitch(8.0*k).yaw(k*2.55).scaled(size*1.36,size*0.87,size))
+    }
+    m
+}
+priv fn ringlets(q:u64) -> bloodshot.Mesh3D {
+    let m=bloodshot.Mesh3D {}
+    for i in 0..64 {
+        if (i%3==0 && q==1 || i%3!=0 && q==0) && i!=30 && i!=31 && i!=12 && i!=13 && i!=52 {
+            let d=32.0+0.485*i.to_f32()
+            m.push_mesh(bloodshot.Mesh3D.ring(d,d+0.28+rand(i.to_f32())*0.193,0.031,0.0,144),at(0.0,0.0,0.0))
+        }
+    }
+    m
+}
+priv fn hull_pose(t:f32) -> bloodshot.Transform3D {
+    let pos=ship_pos(t)
+    let direction=ship_pos(t+0.035).sub(ship_pos(t-0.035)).unit()
+    bloodshot.Transform3D.look_at(pos,pos.add(direction),v(0.0,1.0,0.0)).rotated_about(direction,-bank(t))
+}
+priv fn rush(r:Skiff,mut s:bloodshot.Scene3D,t:f32,dt:f32) {
+    let orig=at(0.0,0.0,0.0)
+    let pos=ship_pos(t)
+    s.directional(r.panel,v(-0.924,-0.471,-0.328).unit(),1.2,v(3.54,2.59,1.782))
+    s.directional(r.panel,v(0.58,-0.235,0.72).unit(),2.71,v(0.62,1.412,2.43))
+    s.area_light(r.panel,pos.add(v(-1.0,2.1,2.43)),pos,v(0.0,1.0,0.0),2.134,2.0,v(22.0,31.0,40.0))
+    s.instance(r.sky,orig.scaled(9.0,9.0,9.0),glow(v(2.26,3.665,5.349)))
+    s.instance(r.glitter,orig.scaled(9.4,9.4,9.4),glow(v(2.4,2.15,2.016)))
+    let planet=at(29.0,13.09,-150.0).rotated_about(v(0.0,0.0,1.0),-0.297).pitch(0.142)
+    s.instance(r.ball,planet.yaw(-0.08*t).scaled(25.82,23.86,25.82),bloodshot.Material3D {albedo:v(1.0,0.99,0.91),albedo_map:r.saturn,roughness:0.91})
+    s.instance(r.rings,planet,glow(v(0.826,0.623,0.39)))
+    s.instance(r.gaps,planet,glow(v(0.181,0.126,0.093)))
+    s.instance(r.ball,at(-16.85,12.15,-112.1).scaled(2.3,2.34,2.33),bloodshot.Material3D {albedo:v(0.276,0.32,0.43),grain:.Pigment,texture_scale:4.0,texture_strength:0.68,roughness:0.81})
+    let ice=bloodshot.Material3D {albedo:v(0.152,0.269,0.379),roughness:0.479,clearcoat:0.134,grain:.Pigment,texture_strength:0.829,texture_scale:12.81}
+    s.instance(r.ice,orig,ice)
+    s.instance(r.rubble,at(0.0,-0.449,0.0),matte(v(0.29,0.349,0.382)))
+    s.instance(r.dust,orig,matte(v(0.513,0.677,0.846)))
+    spray(r,mut s,t,dt,ice)
+    for i in 0..24 {
+        let j=i.to_f32()
+        let sign=if i%2==0 {1.0f32} else {-1.0f32}
+        let k=0.23+rand(78.24+j)*0.934
+        let d=if i%2==0 {2.5f32} else {6.1f32}
+        s.instance(r.hero,at(sign*(d+rand(j)*4.3),rand(j+0.673)*2.9-0.3,-1.37-j*3.261).yaw(j*32.5+0.117*t).pitch(j*2.2).scaled(k*1.45,k,k*0.541),ice)
+    }
+    s.instance(r.hero,at(0.0,1.25,-34.8).yaw(t*0.25).pitch(-t*0.157).scaled(1.73,1.805,1.64),ice)
+    s.instance(r.hero,at(-6.04,0.52,-35.55).yaw(2.08).pitch(0.113*t).scaled(1.31,2.65,1.822),ice)
+    let h=hull_pose(t)
+    let g=hull_pose(t+dt)
+    let white=bloodshot.Material3D {albedo:v(0.471,0.524,0.583),roughness:0.247,metallic:0.454,clearcoat:0.42}
+    let black=bloodshot.Material3D {albedo:v(0.071,0.107,0.157),roughness:0.261,metallic:0.89}
+    let red=bloodshot.Material3D {albedo:v(0.538,0.051,0.016),roughness:0.256,metallic:0.544,clearcoat:0.514}
+    let titanium=bloodshot.Material3D {albedo:v(0.593,0.548,0.472),metallic:0.833,roughness:0.282}
+    s.moving_instance(r.dark,h,g,black)
+    s.moving_instance(r.gold,h,g,titanium)
+    s.moving_instance(r.trace,h,g,glow(v(2.13,0.48,0.127)))
+    s.moving_instance_trs(r.hull,h,g,white)
+    s.moving_instance_trs(r.wings,h,g,red)
+    s.moving_instance_trs(r.trim,h,g,white)
+    s.moving_instance_trs(r.gunmetal,h,g,black)
+    let glass=at(0.0,0.167,-0.372).pitch(0.058).scaled(0.164,0.182,0.48)
+    s.moving_instance_trs(r.ball,h.compose(glass),g.compose(glass),bloodshot.Material3D { albedo:v(0.013,0.069,0.117),metallic:0.68,clearcoat:0.91,roughness:0.128 })
+    for i in 0..2 {
+        let x=i.to_f32()*2.0-1.0
+        let pin=at(1.067*x,0.0,1.055).scaled(0.022,0.022,0.026)
+        let beacon=if i==0 {v(9.4,0.018,0.002)} else {v(0.016,8.54,4.43)}
+        s.moving_instance_trs(r.ball,h.compose(pin),g.compose(pin),glow(beacon))
+        let engine=at(x*0.324,-0.012,0.869).pitch(1.5707963)
+        s.moving_instance_trs(r.bell,h.compose(engine),g.compose(engine),black)
+        let heat=0.67+0.076*std.f32.sin(38.41*t+x)+0.057*std.f32.sin(61.38*t)+0.63*smooth(t,3.236,3.81)
+        let intensity=heat*r.dial
+        s.moving_instance(r.liners,h.compose(engine),g.compose(engine),titanium)
+        s.moving_instance(r.lamps,h.compose(engine),g.compose(engine),glow(v(0.193,2.723,6.151).mul(intensity)))
+        for j in 0..20 {
+            let edge=if j%2==0 {titanium} else {black}
+            s.moving_instance(r.flap,h.compose(engine.compose(petal_mount(t,j))),g.compose(engine.compose(petal_mount(t+dt,j))),edge)
+        }
+        let disk=at(x*0.324,-0.012,1.013).pitch(1.5708).scaled(0.081,0.022,0.081)
+        s.moving_instance_trs(r.tube,h.compose(disk),g.compose(disk),glow(v(2.65,6.4,17.11).mul(intensity)))
+        let plasma=at(x*0.324,-0.012,1.028).pitch(1.5707963).scaled(0.527,heat*(0.307+0.31*smooth(t,0.565,1.12)+0.47*smooth(t,3.27,3.95)),0.527)
+        s.moving_instance_trs(r.jet,h.compose(plasma),g.compose(plasma),glow(v(0.16,1.568,6.33).mul(intensity)))
+    }
+}

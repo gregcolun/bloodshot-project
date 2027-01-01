@@ -1,0 +1,77 @@
+namespace bloodshot.orrery
+
+/// Oscillating rose gold cage and hairspring by DeepSeek V4.1 Flash, adapted for Bloodshot.
+priv fn escapement(kind:u64) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    if kind == 0 {
+        let sweep = 2.85 * std.f32.TAU
+        for i in 0..128 {
+            let u0 = i.to_f32() / 128.0
+            let u1 = (i.to_f32() + 1.0) / 128.0
+            let a0 = sweep * u0
+            let a1 = sweep * u1
+            let r0 = 0.084 + 0.133 * u0
+            let r1 = 0.084 + 0.133 * u1
+            let p0 = v(r0 * std.f32.sin(a0), 0.0, -r0 * std.f32.cos(a0))
+            let p1 = v(r1 * std.f32.sin(a1), 0.0, -r1 * std.f32.cos(a1))
+            m.push_tube(p0, p1, bloodshot.TubeOptions { r0:0.0045, r1:0.0045, segments:8, cap:true })
+        }
+    }
+    if kind == 1 {
+        m.push_mesh(bloodshot.Mesh3D.ring(0.264, 0.303, 0.014, 0.003, 96), at(0.0, 0.018, 0.0))
+        m.push_mesh(bloodshot.Mesh3D.ring(0.079, 0.098, 0.016, 0.002, 96), at(0.0, 0.018, 0.0))
+        for i in 0..3 {
+            let a = i.to_f32() * std.f32.TAU / 3.0
+            for j in 0..2 {
+                let side = j.to_f32() * 2.0 - 1.0
+                for k in 0..8 {
+                    let u0 = k.to_f32() / 8.0
+                    let u1 = (k.to_f32() + 1.0) / 8.0
+                    let r0 = 0.094 + 0.168 * u0
+                    let r1 = 0.094 + 0.168 * u1
+                    let o0 = side * (0.006 + 0.018 * std.f32.sin(std.f32.PI * u0))
+                    let o1 = side * (0.006 + 0.018 * std.f32.sin(std.f32.PI * u1))
+                    let p0 = v(r0 * std.f32.sin(a) + o0 * std.f32.cos(a), 0.018, -r0 * std.f32.cos(a) + o0 * std.f32.sin(a))
+                    let p1 = v(r1 * std.f32.sin(a) + o1 * std.f32.cos(a), 0.018, -r1 * std.f32.cos(a) + o1 * std.f32.sin(a))
+                    m.push_tube(p0, p1, bloodshot.TubeOptions { r0:0.005, r1:0.005, segments:8, cap:true })
+                }
+            }
+        }
+    }
+    if kind == 2 {
+        for i in 0..6 {
+            let a = i.to_f32() * std.f32.TAU / 6.0 + std.f32.PI / 6.0
+            m.push_beveled_box(v(0.016, 0.008, 0.018), 0.002, 2, polar(a, 0.2835, 0.029))
+            m.push_mesh(bloodshot.Mesh3D.cylinder(0.0062, 0.008, 24, true), polar(a, 0.088, 0.030))
+            m.push_beveled_box(v(0.010, 0.002, 0.0022), 0.0006, 2, polar(a, 0.088, 0.035).yaw(0.55 + i.to_f32() * 0.37))
+        }
+        for i in 0..3 {
+            let a = i.to_f32() * std.f32.TAU / 3.0 + 0.36
+            let cx = 0.116 * std.f32.sin(a)
+            let cz = -0.116 * std.f32.cos(a)
+            m.push_mesh(bloodshot.Mesh3D.ring(0.0125, 0.0195, 0.012, 0.002, 32), at(cx, 0.031, cz))
+            for j in 0..3 {
+                let b = a + 0.5 + j.to_f32() * std.f32.TAU / 3.0
+                let px = cx + 0.018 * std.f32.sin(b)
+                let pz = cz - 0.018 * std.f32.cos(b)
+                m.push_beveled_box(v(0.006, 0.005, 0.007), 0.0012, 2, at(px, 0.0385, pz).yaw(-b))
+            }
+        }
+    }
+    if kind == 3 {
+        for i in 0..3 {
+            let a = i.to_f32() * std.f32.TAU / 3.0 + 0.36
+            let cx = 0.116 * std.f32.sin(a)
+            let cz = -0.116 * std.f32.cos(a)
+            m.push_mesh(bloodshot.Mesh3D.sphere(1.0, 1), at(cx, 0.034, cz).scaled(0.016, 0.011, 0.016))
+        }
+    }
+    return m
+}
+priv fn balance_angle(t:f32) -> f32 {
+    let sway = 0.58 * std.f32.sin(std.f32.TAU * 0.86 * t) + 0.055 * std.f32.sin(std.f32.TAU * 1.72 * t + 0.65)
+    let e = std.f32.max(t - 2.35, 0.0)
+    let ratchet = std.f32.abs(std.f32.sin(std.f32.TAU * 1.55 * e))
+    let lift = (e / (0.12 + e)) * (0.30 * ratchet + 0.10 * std.f32.sin(std.f32.TAU * 0.62 * e)) / (1.0 + 2.8 * e * e)
+    return sway + lift
+}

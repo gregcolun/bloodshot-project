@@ -1,0 +1,35 @@
+```blood
+priv fn pelvis(t: f32) -> bloodshot.V3 {
+    let x = -0.100 - 0.025 * smooth(t, 0.000, 1.800)
+    let y = 0.880 - 0.025 * smooth(t, 0.000, 1.280) + 0.015 * smooth(t, 1.280, 1.800) + 0.020 * smooth(t, 1.800, 2.130)
+    let z = 0.910 - 0.433 * smooth(t, 0.000, 1.130) - 0.650 * smooth(t, 1.130, 2.400)
+    v(x, y, z)
+}
+
+priv fn support(t: f32) -> bloodshot.V3 {
+    if t < 1.130 {
+        let s = smooth(t, 0.000, 1.130)
+        let lift = 0.085 * smooth(t, 0.080, 0.560) * (1.000 - smooth(t, 0.560, 1.130))
+        v(-0.265 - 0.025 * s, 0.094 + lift, 1.210 - 1.145 * s)
+    } else {
+        v(-0.290, 0.094, 0.065)
+    }
+}
+
+priv fn drive(t: f32) -> bloodshot.V3 {
+    if t < 1.280 {
+        let lift = smooth(t, 0.120, 1.280)
+        v(0.000, 0.094 + 0.496 * lift, 0.860 + 0.060 * lift)
+    } else if t < 1.500 {
+        v(0.000, 0.590, 0.920)
+    } else {
+        let q = smooth(t, 1.500, 2.130)
+        let y = 0.590 - 0.381 * smooth(t, 1.500, 1.800) - 0.024 * smooth(t, 1.800, 2.130)
+        v(-0.0818415 * q, y, 0.920 - 1.486067 * q)
+    }
+}
+
+priv fn flex(t: f32) -> f32 {
+    -0.580 * smooth(t, 0.120, 1.280) - 0.140 * smooth(t, 1.500, 1.800) + 0.270 * smooth(t, 1.800, 2.130)
+}
+```
